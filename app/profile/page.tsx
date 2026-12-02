@@ -197,17 +197,17 @@ export default function ProfilePage() {
       const img = new Image()
       const url = URL.createObjectURL(file)
       img.onload = () => {
+        // Center-crop to a square and downscale to 512px so uploads stay small
         const size = Math.min(img.width, img.height)
         const sx = (img.width - size) / 2
         const sy = (img.height - size) / 2
+        const out = Math.min(size, 512)
         const canvas = document.createElement('canvas')
-        const dpr = window.devicePixelRatio || 1
-        canvas.width = size * dpr
-        canvas.height = size * dpr
+        canvas.width = out
+        canvas.height = out
         const ctx = canvas.getContext('2d')
         if (ctx) {
-          ctx.scale(dpr, dpr)
-          ctx.drawImage(img, sx, sy, size, size, 0, 0, size, size)
+          ctx.drawImage(img, sx, sy, size, size, 0, 0, out, out)
           const dataUrl = canvas.toDataURL('image/png')
           setProfile({ ...profile, avatar: dataUrl })
           canvas.toBlob((b) => {

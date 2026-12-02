@@ -1,36 +1,91 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# StreamFlux
 
-## Getting Started
+A movie and anime discovery app built with Next.js. Browse trending, popular and top-rated titles, search across movies and anime at once, watch trailers, and keep a synced favorites list on your account.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Movies** from [TMDB](https://www.themoviedb.org/): trending, popular, top rated, upcoming, genre rows, and full detail pages with cast, trailers and similar titles
+- **Anime** from [AniList](https://anilist.co/): trending, popular and top rated, with characters, studios and recommendations
+- **Unified search** with live suggestions across movies and anime
+- **Trending explorer** with time window, genre, rating, year and content-type filters
+- **Accounts** with email/password sign-in, a profile (avatar, country, birthday, preferences) and favorites synced to the cloud
+- Responsive, dark, glassmorphism UI
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js 15 (App Router, Turbopack), React 18, TypeScript |
+| Styling | Tailwind CSS v4, Radix UI / shadcn/ui components, lucide icons |
+| Auth | Firebase Authentication (email + password) |
+| Database | Cloud Firestore: user profiles and favorites |
+| File storage | Firebase Storage: profile avatars |
+| Content APIs | TMDB REST API (movies), AniList GraphQL API (anime) |
+| Hosting | Vercel (with Vercel Analytics) |
+
+## Data model
+
+```
+users/{uid}                     profile: fullName, email, avatar, country, birthday, preferences, createdAt
+users/{uid}/favorites/{key}     favorite title, key = "{movie|anime}_{id}"
+avatars/{uid}/avatar.png        profile picture (Firebase Storage)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Movie and anime catalogue data is not stored. It's fetched from TMDB and AniList on demand and cached at the edge.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Getting started
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Requires Node.js 20+.
 
-## Learn More
+```bash
+git clone https://github.com/nathija-nimantha/StreamFlux.git
+cd StreamFlux
+npm install
+cp env.template .env.local   # then fill in the values
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open http://localhost:3000.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Environment variables
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Variable | Where it's used | Notes |
+| --- | --- | --- |
+| `TMDB_API_KEY` | Server only | TMDB v3 API key or v4 read access token. Never exposed to the browser. |
+| `NEXT_PUBLIC_FIREBASE_*` | Browser | Firebase web app config from the Firebase console. Public by design. |
 
-## Deploy on Vercel
+AniList needs no key.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Firebase setup
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Create a Firebase project and add a **Web app** to get the config values.
+2. Enable **Authentication → Email/Password**, **Cloud Firestore** and **Storage**.
+3. Deploy the security rules in this repo:
+
+   ```bash
+   npx firebase-tools deploy --only firestore:rules,storage --project <your-project-id>
+   ```
+
+4. In Google Cloud Console, restrict the browser API key to your site's domains.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run lint` | Run ESLint |
+
+## Security
+
+- The TMDB key stays on the server: browser requests go through a validated `/api/tmdb` proxy
+- Firestore and Storage rules restrict every user to their own data
+- Security headers (CSP, HSTS, frame protection and more) are set in `next.config.ts`
+- Dependabot, `npm audit` and gitleaks secret scanning run in CI
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## Credits
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Anime data is provided by AniList.
