@@ -92,7 +92,7 @@ export function MovieCard({ movie, index = 0 }: MovieCardProps) {
     ? movie.category === 'anime' || movie.poster_path.startsWith('http')
       ? movie.poster_path // Anime images are already full URLs
       : `https://image.tmdb.org/t/p/w500${movie.poster_path}` // Movie images need TMDb base URL
-    : "/abstract-movie-poster.png"
+    : "/placeholder.svg"
 
   const linkHref = movie.category === 'anime' ? `/anime/${movie.id}` : `/movie/${movie.id}`
 

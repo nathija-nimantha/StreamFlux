@@ -1,0 +1,45 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // users/{uid}: profile document, readable and writable only by its owner
+    match /users/{uid} {
+      allow read: if signedInAs(uid);
+
+      allow create: if signedInAs(uid)
+        && request.resource.data.keys().hasOnly(
+             ['fullName', 'email', 'avatar', 'country', 'birthday', 'preferences', 'createdAt'])
+        && (!('fullName' in request.resource.data) || request.resource.data.fullName.size() <= 100);
+
+      allow update: if signedInAs(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['fullName', 'avatar', 'country', 'birthday', 'preferences'])
+        && (!('fullName' in request.resource.data) || request.resource.data.fullName.size() <= 100)
+        // country can only be set once
+        && (!('country' in resource.data) || resource.data.country == null || resource.data.country == ''
+            || request.resource.data.country == resource.data.country);
+
+      allow delete: if false;
+
+      // users/{uid}/favorites/{favoriteId}
+      match /favorites/{favoriteId} {
+        allow read, delete: if signedInAs(uid);
+        allow create, update: if signedInAs(uid)
+          && request.resource.data.category in ['movie', 'anime']
+          && request.resource.data.id is int
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 300;
+      }
+    }
+
+    // Deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

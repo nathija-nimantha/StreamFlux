@@ -1,7 +1,16 @@
 {
-  "name": "stream-flux",
+  "name": "streamflux",
   "version": "0.1.0",
   "private": true,
+  "description": "Movie and anime discovery app built with Next.js, TMDB, AniList and Firebase",
+  "homepage": "https://github.com/nathija-nimantha/StreamFlux#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nathija-nimantha/StreamFlux.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",

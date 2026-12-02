@@ -10,7 +10,6 @@ import { Toaster } from '@/components/ui/toaster'
 export const metadata: Metadata = {
   title: "StreamFlux - Your Premium Streaming Experience",
   description: "Discover unlimited entertainment with thousands of movies and shows",
-  generator: "v0.app",
 }
 
 export default function RootLayout({
