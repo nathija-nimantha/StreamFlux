@@ -1,5 +1,7 @@
 # StreamFlux
 
+**Live demo: https://streamflux-dusky.vercel.app**
+
 A movie and anime discovery app built with Next.js. Browse trending, popular and top-rated titles, search across movies and anime at once, watch trailers, and keep a synced favorites list on your account.
 
 ## Features
