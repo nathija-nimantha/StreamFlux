@@ -16,6 +16,8 @@ export interface Movie {
   overview?: string
   popularity?: number
   genre_ids?: number[]
+  original_title?: string
+  original_language?: string
 }
 
 export interface MovieDetails extends Movie {

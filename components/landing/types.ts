@@ -1,3 +1,5 @@
+import { animeHref } from "@/lib/anime-ref"
+
 export interface LandingTitle {
   id: number
   kind: "movie" | "anime"
@@ -11,7 +13,7 @@ export interface LandingTitle {
   overview?: string
 }
 
-export const titleHref = (t: Pick<LandingTitle, "id" | "kind">) => (t.kind === "movie" ? `/movie/${t.id}` : `/anime/${t.id}`)
+export const titleHref = (t: Pick<LandingTitle, "id" | "kind">) => (t.kind === "movie" ? `/movie/${t.id}` : animeHref(t.id))
 
 /** Mood picker options. Genre ids are TMDB movie genres. */
 export const MOODS = [

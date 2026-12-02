@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getTrendingMoviesWithFilters } from "@/lib/tmdb-actions"
-import { getTrendingAnime } from "@/lib/anilist-actions"
+import { getAnimeList } from "@/lib/anime-catalog"
+import { animeTitle, withoutAnimeDuplicates } from "@/lib/anime-match"
 
 const ALLOWED_SORTS = new Set(["popularity.desc", "vote_average.desc", "release_date.desc", "primary_release_date.desc"])
 const ALLOWED_CONTENT_TYPES = new Set(["all", "movies", "anime"])
@@ -30,30 +31,34 @@ export async function GET(request: Request) {
 
     let results: any[] = []
 
-    // Fetch movies
-    if (contentType === "all" || contentType === "movies") {
-      const movieResults = await getTrendingMoviesWithFilters(timeWindow, genre, {
-        sortBy,
-        minVote,
-        year,
-      })
-      results = [...results, ...movieResults.map((m) => ({ ...m, type: "movie" }))]
-    }
+    // Anime: AniList plus TMDB-only titles (TMDB genre ids don't apply to anime, so a genre filter means movies only)
+    const includeAnime = contentType === "anime" || (contentType === "all" && genre === "all")
+    const includeMovies = contentType === "all" || contentType === "movies"
+    const [movieResults, animeList] = await Promise.all([
+      includeMovies ? getTrendingMoviesWithFilters(timeWindow, genre, { sortBy, minVote, year }) : [],
+      includeAnime ? getAnimeList("trending", 20).catch(() => []) : [], // movies still load if AniList is down
+    ])
+    const animeResults = animeList.filter((a) => {
+      const score = a.averageScore ? a.averageScore / 10 : 0
+      const released = String(a.seasonYear || a.startDate?.year || "")
+      return (minVote === undefined || score >= minVote) && (year === undefined || released === String(year))
+    })
 
-    // Fetch anime (TMDB genre ids don't apply to anime, so a genre filter means movies only)
-    if (contentType === "anime" || (contentType === "all" && genre === "all")) {
-      const animeResults = await getTrendingAnime(1, 20)
+    // Anime films that are in the anime list are shown once, as anime
+    const movies = includeAnime ? withoutAnimeDuplicates(movieResults, animeResults) : movieResults
+    results = movies.map((m) => ({ ...m, type: "movie" }))
+
+    if (includeAnime) {
       const mappedAnime = animeResults.map((a) => ({
         id: a.id,
-        title: a.title.english || a.title.romaji || a.title.native || "Unknown",
+        title: animeTitle(a),
         poster_path: a.coverImage?.large || a.coverImage?.extraLarge,
         vote_average: a.averageScore ? a.averageScore / 10 : 0,
-        release_date: `${a.seasonYear || ""}`,
+        release_date: String(a.seasonYear || a.startDate?.year || ""),
         overview: a.description,
         type: "anime",
         anime: a, // Keep full anime object for rendering
       }))
-        .filter((a) => (minVote === undefined || a.vote_average >= minVote) && (year === undefined || a.release_date === String(year)))
       results = [...results, ...mappedAnime]
     }
 

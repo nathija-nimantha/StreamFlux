@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { searchMovies } from "@/lib/tmdb-actions"
-import { searchAnime } from "@/lib/search-anime"
+import { searchAnime } from "@/lib/anime-catalog"
+import { animeTitle, withoutAnimeDuplicates } from "@/lib/anime-match"
 
 const MAX_QUERY_LENGTH = 100
 const MAX_LIMIT = 20
@@ -19,9 +20,12 @@ export async function GET(request: Request) {
     }
 
     // Search movies and anime in parallel
-    const [movieResults, animeResults] = await Promise.all([searchMovies(q), searchAnime(q)])
+    // If AniList is unavailable (it rate-limits hard), still return movies
+    const [movieResults, animeResults] = await Promise.all([searchMovies(q), searchAnime(q).catch(() => [])])
+    // Anime films are listed once, as anime
+    const movieList = withoutAnimeDuplicates(movieResults, animeResults)
 
-    const movies = movieResults.slice(0, limit).map((r) => ({
+    const movies = movieList.slice(0, limit).map((r) => ({
       id: r.id,
       title: r.title,
       poster_path: r.poster_path,
@@ -31,14 +35,15 @@ export async function GET(request: Request) {
 
     const anime = animeResults.slice(0, limit).map((r) => ({
       id: r.id,
-      title: r.title.romaji || r.title.english || r.title.native,
+      title: animeTitle(r),
       poster_path: r.coverImage?.large,
       release_date: r.seasonYear,
       type: "anime",
     }))
 
-    // Merge and limit total results
-    const results = [...movies, ...anime].slice(0, limit)
+    // Share the slots between movies and anime, so a long movie list can't push anime out
+    const animeSlots = Math.min(anime.length, Math.max(Math.ceil(limit / 2), limit - movies.length))
+    const results = [...movies.slice(0, limit - animeSlots), ...anime.slice(0, animeSlots)]
 
     return NextResponse.json({ results }, { headers: CACHE_HEADERS })
   } catch (err) {
