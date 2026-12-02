@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useRef } from "react"
+import Link from "next/link"
 import { MainNav } from "@/components/main-nav"
 import { RequireAuth } from "@/components/require-auth"
 import { MovieCard } from "@/components/movie-card"
@@ -262,7 +263,7 @@ export default function FavoritesPage() {
                 </Button>
                 <div className="mt-4">
                   <Button asChild variant="outline">
-                    <a href="/anime">Browse Anime</a>
+                    <Link href="/anime">Browse Anime</Link>
                   </Button>
                 </div>
               </div>

@@ -114,7 +114,7 @@ export function SearchSuggestions({ query, onClose }: { query: string; onClose?:
             onClick={() => router.push(`/search?q=${encodeURIComponent(query)}`)}
             className="w-full text-sm text-left text-primary hover:underline"
           >
-            See more results for "{query}"
+            See more results for &ldquo;{query}&rdquo;
           </button>
         </div>
       </div>

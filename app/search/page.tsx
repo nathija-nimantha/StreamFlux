@@ -100,7 +100,7 @@ export default function SearchPage() {
           ) : searched && results.length > 0 ? (
             <div>
               <p className="text-muted-foreground mb-6">
-                Found {results.length} {results.length === 1 ? "result" : "results"} for "{query}"
+                Found {results.length} {results.length === 1 ? "result" : "results"} for &ldquo;{query}&rdquo;
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                 {results.map((movie, index) => (
@@ -118,7 +118,7 @@ export default function SearchPage() {
             <div className="text-center py-20 glass-strong rounded-2xl">
               <Search className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-foreground mb-2">Start searching</h2>
-              <p className="text-muted-foreground">Enter a movie title to find what you're looking for</p>
+              <p className="text-muted-foreground">Enter a movie title to find what you&apos;re looking for</p>
             </div>
           )}
           </div>

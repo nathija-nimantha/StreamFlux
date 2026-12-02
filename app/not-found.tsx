@@ -26,7 +26,7 @@ export default function NotFound() {
           </h1>
 
           <p className="text-muted-foreground mb-6 text-lg">
-            We couldn't find the page you were looking for. Maybe it swam off to a different playlist.
+            We couldn&apos;t find the page you were looking for. Maybe it swam off to a different playlist.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -35,7 +35,7 @@ export default function NotFound() {
             </Link>
 
             <Link href="/trending">
-              <Button variant="outline">See what's trending</Button>
+              <Button variant="outline">See what&apos;s trending</Button>
             </Link>
 
             <Link href="/search">
