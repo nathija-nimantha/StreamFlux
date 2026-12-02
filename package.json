@@ -2,6 +2,7 @@
   "name": "streamflux",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Movie and anime discovery app built with Next.js, TMDB, AniList and Firebase",
   "homepage": "https://github.com/nathija-nimantha/StreamFlux#readme",
   "repository": {
