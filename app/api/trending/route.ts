@@ -2,15 +2,31 @@ import { NextResponse } from "next/server"
 import { getTrendingMoviesWithFilters } from "@/lib/tmdb-actions"
 import { getTrendingAnime } from "@/lib/anilist-actions"
 
+const ALLOWED_SORTS = new Set(["popularity.desc", "vote_average.desc", "release_date.desc", "primary_release_date.desc"])
+const ALLOWED_CONTENT_TYPES = new Set(["all", "movies", "anime"])
+const CACHE_HEADERS = { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" }
+
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
-    const timeWindow = (url.searchParams.get("timeWindow") as "day" | "week") || "week"
-    const genre = url.searchParams.get("genre") || "all"
-    const sortBy = url.searchParams.get("sortBy") || undefined
-    const minVote = url.searchParams.get("minVote") ? Number(url.searchParams.get("minVote")) : undefined
-    const year = url.searchParams.get("year") ? Number(url.searchParams.get("year")) : undefined
-    const contentType = url.searchParams.get("contentType") || "all"
+    const params = url.searchParams
+
+    // Validate every query param against an allowlist/range before it reaches upstream APIs
+    const timeWindow = params.get("timeWindow") === "day" ? "day" : "week"
+    const genreParam = params.get("genre") || "all"
+    const genre = genreParam === "all" || /^\d{1,6}$/.test(genreParam) ? genreParam : "all"
+    const sortByParam = params.get("sortBy")
+    const sortBy = sortByParam && ALLOWED_SORTS.has(sortByParam) ? sortByParam : undefined
+    const minVoteParam = Number(params.get("minVote"))
+    const minVote =
+      params.get("minVote") && Number.isFinite(minVoteParam) ? Math.min(Math.max(minVoteParam, 0), 10) : undefined
+    const yearParam = Number(params.get("year"))
+    const year =
+      params.get("year") && Number.isInteger(yearParam) && yearParam >= 1870 && yearParam <= new Date().getFullYear() + 5
+        ? yearParam
+        : undefined
+    const contentTypeParam = params.get("contentType") || "all"
+    const contentType = ALLOWED_CONTENT_TYPES.has(contentTypeParam) ? contentTypeParam : "all"
 
     let results: any[] = []
 
@@ -47,7 +63,7 @@ export async function GET(request: Request) {
       results.sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0))
     }
 
-    return NextResponse.json({ results })
+    return NextResponse.json({ results }, { headers: CACHE_HEADERS })
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error("/api/trending error", err)
