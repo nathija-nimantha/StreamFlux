@@ -51,7 +51,8 @@ export function AnimeDetailClient({ anime }: { anime: AniListMediaDetails }) {
   const characters = (anime.characters?.edges ?? []).map((e) => ({
     id: e.node.id,
     name: e.node.name?.full || "Unknown",
-    role: pretty(e.role) ?? undefined,
+    // AniList gives a role (Main/Supporting); TMDB gives the voice actor's name
+    role: (anime.tmdb ? e.role : pretty(e.role)) ?? undefined,
     image: e.node.image?.large,
   }))
   const recs = (anime.recommendations?.edges ?? [])
@@ -85,12 +86,14 @@ export function AnimeDetailClient({ anime }: { anime: AniListMediaDetails }) {
 
       <div className="mx-auto grid max-w-[1600px] gap-10 pt-6 lg:grid-cols-[1fr_340px] lg:px-10">
         <div className="min-w-0 space-y-12 [&>section>div:first-child]:lg:px-0 [&>section>div:last-child]:lg:px-0">
-          <div className="grid grid-cols-3 gap-3 px-4 sm:px-6 lg:px-0">
-            <Stat icon={Star} label="Mean score" value={anime.meanScore ? `${anime.meanScore}%` : "—"} />
-            <Stat icon={TrendingUp} label="Popularity" value={anime.popularity ? compact(anime.popularity) : "—"} />
-            <Stat icon={Heart} label="Favourites" value={anime.favourites ? compact(anime.favourites) : "—"} />
-          </div>
-          <PeopleRail title="Characters" people={characters} />
+          {!anime.tmdb && (
+            <div className="grid grid-cols-3 gap-3 px-4 sm:px-6 lg:px-0">
+              <Stat icon={Star} label="Mean score" value={anime.meanScore ? `${anime.meanScore}%` : "—"} />
+              <Stat icon={TrendingUp} label="Popularity" value={anime.popularity ? compact(anime.popularity) : "—"} />
+              <Stat icon={Heart} label="Favourites" value={anime.favourites ? compact(anime.favourites) : "—"} />
+            </div>
+          )}
+          <PeopleRail title={anime.tmdb ? "Cast" : "Characters"} people={characters} />
           {recs.length > 0 && (
             <MediaRail title="If you liked this">
               {recs.map((r, i) => (
@@ -110,6 +113,7 @@ export function AnimeDetailClient({ anime }: { anime: AniListMediaDetails }) {
               ["Year", year],
               ["Studio", anime.studios?.edges?.map((s) => s.node.name).join(", ")],
               ["Romaji", anime.title?.romaji !== title ? anime.title?.romaji : null],
+              ["Source", anime.tmdb ? "TMDB (not listed on AniList)" : "AniList"],
             ]}
           />
         </div>

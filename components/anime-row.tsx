@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import { AnimeCard } from "@/components/anime-card"
 import { MediaRail, RailItem } from "@/components/media-rail"
-import { getPopularAnime, getTopRatedAnime, getTrendingAnime, type AniListMedia } from "@/lib/anilist-actions"
+import type { AniListMedia } from "@/lib/anilist-actions"
+import { fetchAnime } from "@/lib/anime-api"
 
 interface AnimeRowProps {
   title: string
@@ -21,12 +22,7 @@ export function AnimeRow({ title, eyebrow, category, ranked }: AnimeRowProps) {
     const load = async () => {
       setLoading(true)
       try {
-        const data =
-          category === "trending"
-            ? await getTrendingAnime(1, 20)
-            : category === "popular"
-              ? await getPopularAnime(1, 20)
-              : await getTopRatedAnime(1, 20)
+        const data = await fetchAnime({ list: category })
         if (active) setItems(data)
       } catch (e) {
         console.warn("Failed to load anime", e)

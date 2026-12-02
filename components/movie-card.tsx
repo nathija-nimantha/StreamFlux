@@ -3,6 +3,7 @@
 import { PosterCard } from "@/components/poster-card"
 import { useFavorite } from "@/hooks/use-favorite"
 import { genreNames, MOVIE_GENRES, tmdbImage, yearOf } from "@/lib/genres"
+import { animeHref } from "@/lib/anime-ref"
 
 interface MovieCardProps {
   movie: {
@@ -32,7 +33,7 @@ export function MovieCard({ movie, index = 0, rank, priority }: MovieCardProps) 
 
   return (
     <PosterCard
-      href={category === "anime" ? `/anime/${movie.id}` : `/movie/${movie.id}`}
+      href={category === "anime" ? animeHref(movie.id) : `/movie/${movie.id}`}
       title={movie.title}
       image={tmdbImage(movie.poster_path, "w342")}
       rating={movie.vote_average}

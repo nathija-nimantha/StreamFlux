@@ -7,6 +7,7 @@ import { Clapperboard, Flame, Heart, Search, Sparkles, Star, Tv } from "lucide-r
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { tmdbImage, yearOf } from "@/lib/genres"
+import { animeHref } from "@/lib/anime-ref"
 
 interface SearchResult {
   id: number
@@ -145,7 +146,7 @@ function CommandSearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 {anime.length > 0 && (
                   <CommandGroup heading="Anime">
                     {anime.map((r) => (
-                      <ResultItem key={`a-${r.id}`} r={r} onSelect={() => go(`/anime/${r.id}`)} />
+                      <ResultItem key={`a-${r.id}`} r={r} onSelect={() => go(animeHref(r.id))} />
                     ))}
                   </CommandGroup>
                 )}

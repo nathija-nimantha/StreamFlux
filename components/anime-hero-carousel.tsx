@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import { Billboard, type BillboardItem } from "@/components/billboard"
 import { animeTitle } from "@/components/anime-card"
-import { getTrendingAnime } from "@/lib/anilist-actions"
+import { fetchAnime } from "@/lib/anime-api"
+import { animeHref } from "@/lib/anime-ref"
 import { plainText } from "@/lib/genres"
 
 export function AnimeHeroCarousel() {
@@ -12,7 +13,7 @@ export function AnimeHeroCarousel() {
 
   useEffect(() => {
     let active = true
-    getTrendingAnime(1, 12)
+    fetchAnime({ list: "trending", limit: 12 })
       .then((list) => {
         if (!active) return
         setItems(
@@ -30,7 +31,7 @@ export function AnimeHeroCarousel() {
                 rating: a.averageScore ? a.averageScore / 10 : null,
                 year,
                 tags: (a.genres ?? []).slice(0, 3),
-                href: `/anime/${a.id}`,
+                href: animeHref(a.id),
                 favorite: {
                   id: a.id,
                   title,

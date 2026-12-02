@@ -19,6 +19,9 @@ export interface AniListMedia {
   format?: string | null
   status?: string | null
   genres?: string[] | null
+  synonyms?: string[] | null
+  /** Set only on TMDB-only anime (those AniList doesn't have); see lib/anime-ref.ts. */
+  tmdb?: { kind: "tv" | "movie"; id: number } | null
 }
 
 export interface AniListMediaDetails extends AniListMedia {
@@ -56,6 +59,7 @@ const MEDIA_FIELDS = `
   format
   status
   genres
+  synonyms
 `
 
 async function anilistQuery<T>(query: string, variables: Record<string, unknown>): Promise<T> {

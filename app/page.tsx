@@ -15,7 +15,9 @@ import { RevealObserver, Spotlight } from "@/components/landing/effects"
 import { SectionHeading, Serif } from "@/components/landing/section-heading"
 import { MOODS, titleHref, type LandingTitle, type MoodId } from "@/components/landing/types"
 import { getMoviesByGenre, getTrendingMovies, type Movie } from "@/lib/tmdb-actions"
-import { getTrendingAnime, type AniListMedia } from "@/lib/anilist-actions"
+import type { AniListMedia } from "@/lib/anilist-actions"
+import { getAnimeList } from "@/lib/anime-catalog"
+import { animeTitle, withoutAnimeDuplicates } from "@/lib/anime-match"
 import { genreNames, plainText, tmdbImage, yearOf } from "@/lib/genres"
 
 // Rebuild the landing page at most once an hour with fresh charts
@@ -41,7 +43,7 @@ function fromAnime(a: AniListMedia): LandingTitle {
   return {
     id: a.id,
     kind: "anime",
-    title: a.title.english || a.title.romaji || a.title.native || "Untitled",
+    title: animeTitle(a),
     poster: a.coverImage?.extraLarge || a.coverImage?.large || "",
     backdrop: a.bannerImage ?? null,
     rating: a.averageScore ? a.averageScore / 10 : null,
@@ -54,12 +56,14 @@ function fromAnime(a: AniListMedia): LandingTitle {
 async function loadData() {
   const [trending, animeRaw, ...moodLists] = await Promise.all([
     getTrendingMovies("week").catch((): Movie[] => []),
-    getTrendingAnime(1, 16).catch((): AniListMedia[] => []),
+    getAnimeList("trending", 16).catch((): AniListMedia[] => []),
     ...MOODS.map((m) => getMoviesByGenre(m.genre).catch((): Movie[] => [])),
   ])
 
-  const movies = (trending as Movie[]).filter((m) => m.poster_path).map(fromMovie)
-  const anime = (animeRaw as AniListMedia[]).map(fromAnime).filter((a) => a.poster)
+  const animeList = (animeRaw as AniListMedia[]).slice(0, 16)
+  // Anime films trending on TMDB are shown once, as anime
+  const movies = withoutAnimeDuplicates(trending as Movie[], animeList).filter((m) => m.poster_path).map(fromMovie)
+  const anime = animeList.map(fromAnime).filter((a) => a.poster)
 
   const moods: Partial<Record<MoodId, LandingTitle[]>> = {}
   MOODS.forEach((mood, i) => {
@@ -423,7 +427,7 @@ const FAQ = [
   { q: "Is it really free?", a: "Yes. Create an account with your email to save titles to My List, sync it across devices and personalise your profile." },
   {
     q: "Where does the data come from?",
-    a: "Movie information comes from The Movie Database (TMDB) and anime information comes from AniList. Both are refreshed regularly.",
+    a: "Movie information comes from The Movie Database (TMDB) and anime information comes from AniList, with TMDB filling in the few anime AniList doesn't list. Both are refreshed regularly.",
   },
   {
     q: "Is my data safe?",

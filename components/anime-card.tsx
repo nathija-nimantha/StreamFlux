@@ -4,6 +4,10 @@ import { PosterCard } from "@/components/poster-card"
 import { useFavorite } from "@/hooks/use-favorite"
 import type { AniListMedia } from "@/lib/anilist-actions"
 import { plainText } from "@/lib/genres"
+import { animeHref } from "@/lib/anime-ref"
+import { animeTitle } from "@/lib/anime-match"
+
+export { animeTitle }
 
 interface AnimeCardProps {
   anime: AniListMedia
@@ -13,10 +17,6 @@ interface AnimeCardProps {
 
 const FORMAT_LABEL: Record<string, string> = { TV: "TV", TV_SHORT: "TV Short", MOVIE: "Film", OVA: "OVA", ONA: "ONA", SPECIAL: "Special", MUSIC: "Music" }
 
-export function animeTitle(anime: Pick<AniListMedia, "title">) {
-  return anime.title?.english || anime.title?.romaji || anime.title?.native || "Untitled"
-}
-
 export function AnimeCard({ anime, index = 0, rank }: AnimeCardProps) {
   const { isFavorite, toggle } = useFavorite(anime.id, "anime")
   const title = animeTitle(anime)
@@ -25,7 +25,7 @@ export function AnimeCard({ anime, index = 0, rank }: AnimeCardProps) {
 
   return (
     <PosterCard
-      href={`/anime/${anime.id}`}
+      href={animeHref(anime.id)}
       title={title}
       image={image}
       rating={anime.averageScore ? anime.averageScore / 10 : null}

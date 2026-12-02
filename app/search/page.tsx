@@ -11,7 +11,9 @@ import { PosterCardSkeleton } from "@/components/poster-card"
 import { CardGrid, EmptyState, PageHeader, Segmented } from "@/components/page-shell"
 import { SiteFooter } from "@/components/site-footer"
 import { searchMovies, type Movie } from "@/lib/tmdb-actions"
-import { searchAnimeMedia, type AniListMedia } from "@/lib/anilist-actions"
+import type { AniListMedia } from "@/lib/anilist-actions"
+import { fetchAnime } from "@/lib/anime-api"
+import { withoutAnimeDuplicates } from "@/lib/anime-match"
 
 type Tab = "all" | "movies" | "anime"
 const SUGGESTIONS = ["Dune", "Spirited Away", "Interstellar", "Attack on Titan", "The Batman", "Your Name"]
@@ -42,9 +44,10 @@ export default function SearchPage() {
       }
       const id = ++requestId.current
       setLoading(true)
-      const [m, a] = await Promise.all([searchMovies(q).catch(() => []), searchAnimeMedia(q, 24).catch(() => [])])
+      const [m, a] = await Promise.all([searchMovies(q).catch(() => []), fetchAnime({ q, limit: 24 }).catch(() => [])])
       if (id !== requestId.current) return
-      setMovies(m)
+      // Anime films appear once, under Anime
+      setMovies(withoutAnimeDuplicates(m, a))
       setAnime(a)
       setSearched(q)
       setLoading(false)
