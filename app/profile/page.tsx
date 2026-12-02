@@ -1,561 +1,478 @@
 "use client"
 
 import type React from "react"
-
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { Calendar, Camera, Globe, Heart, KeyRound, Loader2, LogOut, Mail, Pencil, User, X } from "lucide-react"
 import { MainNav } from "@/components/main-nav"
 import { RequireAuth } from "@/components/require-auth"
-import { Spinner } from '@/components/ui/spinner'
+import { SiteFooter } from "@/components/site-footer"
+import { Spinner } from "@/components/ui/spinner"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { User, Mail, Lock, Monitor, LogOut, Camera, Save, Calendar, Globe } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
-import { profileStore, favoritesStore, type UserProfile as LocalUserProfile } from "@/lib/favorites-store"
-import countries from '@/data/countries.json'
-import { updateUserDocument } from '@/lib/firebase'
-import { toast } from '@/hooks/use-toast'
-import { useCurrentUser } from '@/hooks/use-current-user'
-import { updateUserPreferences } from '@/lib/firebase'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { profileStore, favoritesStore, type UserProfile as LocalUserProfile } from "@/lib/favorites-store"
+import { DEFAULT_PREFERENCES, updateUserDocument, updateUserPreferences, type UserPreferences } from "@/lib/firebase"
+import countries from "@/data/countries.json"
+import { toast } from "@/hooks/use-toast"
+import { useCurrentUser } from "@/hooks/use-current-user"
+import { cn } from "@/lib/utils"
+
+const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]
+const MAX_BYTES = 5 * 1024 * 1024
+
+const PREFERENCE_ITEMS: { key: keyof UserPreferences; label: string; description: string }[] = [
+  { key: "emailNotification", label: "Email updates", description: "New releases and picks for you" },
+  { key: "pushNotification", label: "Push notifications", description: "Alerts on this device" },
+  { key: "autoPlayNextEp", label: "Autoplay trailers", description: "Start trailers automatically" },
+  { key: "hqQuality", label: "High-quality images", description: "Sharper posters and backdrops" },
+]
+
+const flag = (code?: string) =>
+  code && /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : ""
 
 export default function ProfilePage() {
+  const { user, profile: remoteProfile, profileLoading } = useCurrentUser()
   const [isEditing, setIsEditing] = useState(false)
-  // country can only be set once; if it's already present, block further edits
-  const [allowCountryEdit, setAllowCountryEdit] = useState(false)
-  const { user, profile: remoteProfile, loading: loadingAuth, profileLoading } = useCurrentUser()
-  const [profile, setProfile] = useState<LocalUserProfile>(profileStore.getProfile())
+  const [saving, setSaving] = useState(false)
+  const [profile, setProfile] = useState<LocalUserProfile>(() => profileStore.getProfile())
   const [newPassword, setNewPassword] = useState("")
   const [favoriteCount, setFavoriteCount] = useState(0)
   const [tempAvatarBlob, setTempAvatarBlob] = useState<Blob | null>(null)
-
-  const [settings, setSettings] = useState({
-    emailNotification: true,
-    pushNotification: false,
-    autoPlayNextEp: true,
-    hqQuality: true,
-  })
+  const [settings, setSettings] = useState<UserPreferences>(DEFAULT_PREFERENCES)
   const [countryQuery, setCountryQuery] = useState("")
 
+  // Country can only be set once: lock it as soon as a saved value exists
+  const countryLocked = !!remoteProfile?.country
+
   useEffect(() => {
-    // If we have a remote profile from Firestore, map it into the local shape
-      if (remoteProfile) {
+    if (remoteProfile) {
       setProfile({
-        name: remoteProfile.fullName ?? '',
-        email: remoteProfile.email ?? '',
-        avatar: remoteProfile.avatar ?? '',
-        memberSince: remoteProfile.createdAt ? (remoteProfile.createdAt?.toDate ? remoteProfile.createdAt.toDate() : new Date()) : new Date(),
-  country: remoteProfile.country ?? undefined,
-  birthday: remoteProfile.birthday ?? undefined,
+        name: remoteProfile.fullName ?? user?.displayName ?? "",
+        email: remoteProfile.email ?? user?.email ?? "",
+        avatar: remoteProfile.avatar ?? "",
+        memberSince: remoteProfile.createdAt?.toDate ? remoteProfile.createdAt.toDate() : new Date(user?.metadata.creationTime ?? Date.now()),
+        country: remoteProfile.country ?? undefined,
+        birthday: remoteProfile.birthday ?? undefined,
       })
-      // initialize settings from remote profile
-      if (remoteProfile.preferences) {
-        setSettings({
-          emailNotification: !!remoteProfile.preferences.emailNotification,
-          pushNotification: !!remoteProfile.preferences.pushNotification,
-          autoPlayNextEp: !!remoteProfile.preferences.autoPlayNextEp,
-          hqQuality: !!remoteProfile.preferences.hqQuality,
-        })
-      }
-    } else {
-      setProfile(profileStore.getProfile())
+      if (remoteProfile.preferences) setSettings({ ...DEFAULT_PREFERENCES, ...remoteProfile.preferences })
+    } else if (user) {
+      setProfile((p) => ({
+        ...p,
+        name: p.name || user.displayName || "",
+        email: user.email ?? p.email,
+        memberSince: new Date(user.metadata.creationTime ?? Date.now()),
+      }))
     }
 
-    const updateFavoriteCount = async () => {
-      if (user) {
-        const favs = await favoritesStore.fetchFavoritesFromDb()
-        setFavoriteCount(favs.length)
-      } else {
-        setFavoriteCount(favoritesStore.getFavorites().length)
-      }
-    }
+    const updateCount = () => setFavoriteCount(favoritesStore.getFavorites().length)
+    updateCount()
+    window.addEventListener("favorites-changed", updateCount)
+    return () => window.removeEventListener("favorites-changed", updateCount)
+  }, [remoteProfile, user])
 
-    updateFavoriteCount()
-
-    const handleFavoritesChange = async () => {
-      if (user) {
-        const favs = await favoritesStore.fetchFavoritesFromDb()
-        setFavoriteCount(favs.length)
-      } else {
-        setFavoriteCount(favoritesStore.getFavorites().length)
-      }
-    }
-
-    window.addEventListener("favorites-changed", handleFavoritesChange)
-    return () => window.removeEventListener("favorites-changed", handleFavoritesChange)
-  }, [remoteProfile])
-
-  // while we wait for the user's profile from Firestore, show the loader
   if (profileLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Spinner className="h-12 w-12 text-primary" />
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Spinner className="size-8 text-muted-foreground" />
       </div>
     )
   }
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-background">
-        <MainNav />
-        <main className="pt-24 sm:pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-          <div className="container mx-auto max-w-4xl">
-            <div className="glass-strong rounded-2xl p-6 sm:p-8 mb-6 animate-fade-in">
-              <h2 className="text-xl font-bold">Please sign in</h2>
-              <p className="text-muted-foreground mt-2">You must be signed in to view your profile.</p>
-            </div>
-          </div>
-        </main>
-      </div>
-    )
+  const initials = (profile.name || profile.email || "SF")
+    .split(/[\s@]/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase())
+    .join("")
+
+  const cancelEdit = () => {
+    setIsEditing(false)
+    setNewPassword("")
+    setTempAvatarBlob(null)
+    if (remoteProfile) {
+      setProfile((p) => ({
+        ...p,
+        name: remoteProfile.fullName ?? p.name,
+        avatar: remoteProfile.avatar ?? "",
+        country: remoteProfile.country ?? undefined,
+        birthday: remoteProfile.birthday ?? undefined,
+      }))
+    }
   }
 
   const handleSave = async () => {
-    // Don't persist the potentially-large data URL to localStorage.
-    // We'll update local profile store only after any upload completes and we have a remote URL.
-    // persist to Firestore if user is logged in
-    if (user) {
-      try {
-        // If a new avatar blob exists, upload it first and include the url in the update
-        let avatarUrl: string | undefined = undefined
-        if (tempAvatarBlob) {
-          try {
-            const { uploadProfileImage } = await import('@/lib/firebase')
-            avatarUrl = await uploadProfileImage(user.uid, tempAvatarBlob)
-            // update local preview to the uploaded url
-            setProfile((p) => ({ ...p, avatar: avatarUrl ?? p.avatar }))
-            setTempAvatarBlob(null)
-          } catch (uploadErr: any) {
-            console.error('Failed to upload avatar', uploadErr)
-            toast({ title: 'Failed to upload avatar', description: uploadErr?.message })
-          }
-        }
-
-        const updateData: Record<string, any> = {
-          fullName: profile.name,
-          birthday: profile.birthday || null,
-          country: profile.country || null,
-        }
-        if (avatarUrl) updateData.avatar = avatarUrl
-
-        await updateUserDocument(user.uid, updateData)
-
-        // Now update the local profile store with the remote avatar URL (if we have one)
-        const localProfileUpdate: Partial<typeof profile> = { ...profile }
-        if (avatarUrl) {
-          localProfileUpdate.avatar = avatarUrl
-        } else {
-          // ensure we don't persist a data URL
-          if (typeof localProfileUpdate.avatar === 'string' && localProfileUpdate.avatar.startsWith('data:')) {
-            localProfileUpdate.avatar = ''
-          }
-        }
-        profileStore.updateProfile(localProfileUpdate)
-
-        // update password if provided
-        if (newPassword) {
-          try {
-            await (await import('@/lib/firebase')).updatePassword(newPassword)
-            toast({ title: 'Password updated' })
-            setNewPassword("")
-          } catch (pwErr: any) {
-            // Common error: requires-recent-login
-            const code = pwErr?.code
-            if (code === 'auth/requires-recent-login') {
-              toast({ title: 'Please re-login', description: 'For security, please sign out and sign in again to change your password.' })
-            } else {
-              toast({ title: 'Failed to update password', description: pwErr?.message })
-            }
-          }
-        }
-
-        toast({ title: 'Profile saved' })
-      } catch (e: any) {
-        toast({ title: 'Failed to save profile', description: e?.message })
-      }
+    if (!user) return
+    if (newPassword && newPassword.length < 8) {
+      toast({ title: "Password too short", description: "Use at least 8 characters." })
+      return
     }
-    setIsEditing(false)
+    setSaving(true)
+    try {
+      let avatarUrl: string | undefined
+      if (tempAvatarBlob) {
+        try {
+          const { uploadProfileImage } = await import("@/lib/firebase")
+          avatarUrl = await uploadProfileImage(user.uid, tempAvatarBlob)
+          setProfile((p) => ({ ...p, avatar: avatarUrl ?? p.avatar }))
+          setTempAvatarBlob(null)
+        } catch (uploadErr) {
+          console.error("Failed to upload avatar", uploadErr)
+          toast({ title: "Couldn't upload your photo", description: "Your other changes will still be saved." })
+        }
+      }
+
+      const updateData: Parameters<typeof updateUserDocument>[1] = {
+        fullName: profile.name,
+        birthday: profile.birthday || null,
+        country: profile.country || null,
+      }
+      if (avatarUrl) updateData.avatar = avatarUrl
+      await updateUserDocument(user.uid, updateData)
+
+      const local: Partial<LocalUserProfile> = { ...profile }
+      if (avatarUrl) local.avatar = avatarUrl
+      else if (local.avatar?.startsWith("data:")) local.avatar = ""
+      profileStore.updateProfile(local)
+
+      if (newPassword) {
+        try {
+          await (await import("@/lib/firebase")).updatePassword(newPassword)
+          toast({ title: "Password updated" })
+        } catch (pwErr: unknown) {
+          const code = (pwErr as { code?: string })?.code
+          toast(
+            code === "auth/requires-recent-login"
+              ? { title: "Please sign in again", description: "For security, sign out and back in before changing your password." }
+              : { title: "Couldn't update password", description: "Please try again." },
+          )
+        }
+        setNewPassword("")
+      }
+
+      toast({ title: "Profile saved" })
+      setIsEditing(false)
+    } catch (e) {
+      console.error("Failed to save profile", e)
+      toast({ title: "Couldn't save your profile", description: "Please check your connection and try again." })
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    // Only accept common raster formats (no SVG, which can carry scripts) and cap the size
-    const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-    const MAX_BYTES = 5 * 1024 * 1024
-    if (file && !ALLOWED_TYPES.includes(file.type)) {
-      toast({ title: 'Unsupported image', description: 'Please choose a PNG, JPEG, WebP or GIF image.' })
-      e.target.value = ''
+    if (!file) return
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      toast({ title: "Unsupported image", description: "Please choose a PNG, JPEG, WebP or GIF image." })
+      e.target.value = ""
       return
     }
-    if (file && file.size > MAX_BYTES) {
-      toast({ title: 'Image too large', description: 'Please choose an image under 5 MB.' })
-      e.target.value = ''
+    if (file.size > MAX_BYTES) {
+      toast({ title: "Image too large", description: "Please choose an image under 5 MB." })
+      e.target.value = ""
       return
     }
-    if (file) {
-      const img = new Image()
-      const url = URL.createObjectURL(file)
-      img.onload = () => {
-        // Center-crop to a square and downscale to 512px so uploads stay small
-        const size = Math.min(img.width, img.height)
-        const sx = (img.width - size) / 2
-        const sy = (img.height - size) / 2
-        const out = Math.min(size, 512)
-        const canvas = document.createElement('canvas')
-        canvas.width = out
-        canvas.height = out
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          ctx.drawImage(img, sx, sy, size, size, 0, 0, out, out)
-          const dataUrl = canvas.toDataURL('image/png')
-          setProfile({ ...profile, avatar: dataUrl })
-          canvas.toBlob((b) => {
-            if (b) setTempAvatarBlob(b)
-          }, 'image/png')
-        }
-        URL.revokeObjectURL(url)
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      // Center-crop to a square and downscale to 512px so uploads stay small
+      const size = Math.min(img.width, img.height)
+      const out = Math.min(size, 512)
+      const canvas = document.createElement("canvas")
+      canvas.width = out
+      canvas.height = out
+      const ctx = canvas.getContext("2d")
+      if (ctx) {
+        ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, out, out)
+        setProfile((p) => ({ ...p, avatar: canvas.toDataURL("image/png") }))
+        canvas.toBlob((b) => b && setTempAvatarBlob(b), "image/png")
       }
-      img.src = url
+      URL.revokeObjectURL(url)
+    }
+    img.src = url
+  }
+
+  const updatePreference = async (key: keyof UserPreferences, checked: boolean) => {
+    const previous = settings
+    const next = { ...settings, [key]: checked }
+    setSettings(next)
+    if (!user) return
+    try {
+      await updateUserPreferences(user.uid, next)
+    } catch {
+      setSettings(previous)
+      toast({ title: "Couldn't update preferences", description: "Please try again." })
     }
   }
+
+  const signOut = async () => {
+    try {
+      const { signOutAndClear } = await import("@/lib/firebase")
+      await signOutAndClear()
+      window.location.href = "/"
+    } catch {
+      toast({ title: "Couldn't sign out", description: "Please try again." })
+    }
+  }
+
+  const memberSince = new Date(profile.memberSince)
+  const countryName = countries.find((c) => c.code === profile.country)?.name
 
   return (
     <RequireAuth>
       <div className="min-h-screen bg-background">
         <MainNav />
 
-      <main className="pt-24 sm:pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="container mx-auto max-w-4xl">
-          {/* Profile Header */}
-          <div className="glass-strong rounded-2xl p-6 sm:p-8 mb-6 animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-              <div className="relative group">
-                <Avatar className="h-24 w-24 sm:h-32 sm:w-32 ring-4 ring-primary/20">
-                  <AvatarImage src={profile.avatar || "/placeholder.svg"} alt={profile.name} />
-                  <AvatarFallback className="bg-primary text-primary-foreground text-3xl">
-                    {profile.name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")}
-                  </AvatarFallback>
+        <main className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 sm:pt-28 lg:px-8">
+          {/* Identity card */}
+          <section className="relative overflow-hidden rounded-3xl border border-white/[0.06] bg-card/60">
+            <div className="grain relative h-32 bg-[radial-gradient(80%_140%_at_0%_0%,oklch(0.82_0.15_70/0.45),transparent_60%),radial-gradient(70%_140%_at_100%_100%,oklch(0.7_0.2_15/0.45),transparent_60%)] sm:h-40" />
+            <div className="flex flex-col gap-6 px-6 pb-6 sm:flex-row sm:items-end sm:px-8 sm:pb-8">
+              <div className="group relative -mt-14 w-fit sm:-mt-16">
+                <Avatar className="size-28 border-4 border-card sm:size-32">
+                  <AvatarImage src={profile.avatar || undefined} alt={profile.name} className="object-cover" />
+                  <AvatarFallback className="bg-brand-gradient text-3xl font-semibold text-primary-foreground">{initials}</AvatarFallback>
                 </Avatar>
                 {isEditing && (
-                  <label className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                    <Camera className="h-6 w-6 text-foreground" />
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={handleAvatarChange} className="hidden" />
+                  <label className="absolute inset-1 grid cursor-pointer place-items-center rounded-full bg-black/60 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                    <Camera className="size-6" />
+                    <span className="sr-only">Change photo</span>
+                    <input type="file" accept={ALLOWED_TYPES.join(",")} onChange={handleAvatarChange} className="sr-only" />
                   </label>
                 )}
               </div>
 
-              <div className="flex-1 text-center sm:text-left">
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">{profile.name}</h1>
-                <p className="text-muted-foreground mb-4">{profile.email}</p>
-                <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
-                  <div className="glass px-3 py-1 rounded-full text-sm">
-                    <span className="text-muted-foreground">Member since</span>{" "}
-                    <span className="text-foreground font-medium">
-                      {new Date(profile.memberSince).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
-                    </span>
-                  </div>
-                  <div className="glass px-3 py-1 rounded-full text-sm">
-                    <span className="text-muted-foreground">Favorites</span>{" "}
-                    <span className="text-foreground font-medium">{favoriteCount}</span>
-                  </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{profile.name || "Your profile"}</h1>
+                <p className="truncate text-muted-foreground">{profile.email}</p>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  <Chip>
+                    Member since{" "}
+                    {Number.isFinite(memberSince.getTime()) && memberSince.getFullYear() > 1970
+                      ? memberSince.toLocaleDateString("en-US", { month: "short", year: "numeric" })
+                      : "—"}
+                  </Chip>
+                  <Link href="/favorites">
+                    <Chip>
+                      <Heart className="size-3 fill-brand-2 text-brand-2" /> {favoriteCount} in My List
+                    </Chip>
+                  </Link>
+                  {countryName && (
+                    <Chip>
+                      {flag(profile.country)} {countryName}
+                    </Chip>
+                  )}
                 </div>
               </div>
 
-              <Button
-                onClick={() => (isEditing ? handleSave() : setIsEditing(true))}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
-              >
+              <div className="flex gap-2">
                 {isEditing ? (
                   <>
-                    <Save className="h-4 w-4 mr-2" />
-                    Save Changes
+                    <Button variant="outline" onClick={cancelEdit} disabled={saving} className="rounded-full border-white/15 bg-white/[0.04]">
+                      <X className="size-4" /> Cancel
+                    </Button>
+                    <Button onClick={handleSave} disabled={saving} className="rounded-full px-5">
+                      {saving && <Loader2 className="size-4 animate-spin" />}
+                      {saving ? "Saving…" : "Save changes"}
+                    </Button>
                   </>
                 ) : (
-                  <>
-                    <User className="h-4 w-4 mr-2" />
-                    Edit Profile
-                  </>
+                  <Button variant="outline" onClick={() => setIsEditing(true)} className="rounded-full border-white/15 bg-white/[0.04] px-5">
+                    <Pencil className="size-4" /> Edit profile
+                  </Button>
                 )}
-              </Button>
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Profile Information */}
-          <div className="glass-strong rounded-2xl p-6 sm:p-8 mb-6 animate-fade-in" style={{ animationDelay: "100ms" }}>
-            <h2 className="text-xl font-bold text-foreground mb-6 flex items-center gap-2">
-              <User className="h-5 w-5 text-primary" />
-              Personal Information
-            </h2>
-
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="profile-name" className="text-foreground">
-                  Full Name
-                </Label>
-                <Input
-                  id="profile-name"
-                  value={profile.name}
-                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                  disabled={!isEditing}
-                  className="glass border-border/50 focus:border-primary bg-background/50 text-foreground disabled:opacity-70"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="profile-email" className="text-foreground">
-                  Email Address
-                </Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                  <Input
-                    id="profile-email"
-                    type="email"
-                    value={profile.email}
-                    // Email is immutable from the profile UI for security reasons
-                    disabled={true}
-                    className="pl-10 glass border-border/50 focus:border-primary bg-background/50 text-foreground disabled:opacity-70"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="profile-birthday" className="text-foreground">
-                  Birthday
-                </Label>
-                <div className="relative">
-                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                  <Input
-                    id="profile-birthday"
-                    type="date"
-                    value={profile.birthday || ""}
-                    onChange={(e) => setProfile({ ...profile, birthday: e.target.value })}
-                    disabled={!isEditing}
-                    className="pl-10 glass border-border/50 focus:border-primary bg-background/50 text-foreground disabled:opacity-70"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="profile-country" className="text-foreground">
-                  Country
-                </Label>
-                <div>
-                  <div className="relative">
-                    <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground z-10" />
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
+            <div className="space-y-6">
+              <Card title="Personal information" description={isEditing ? "Update how you appear on StreamFlux." : undefined}>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Full name" htmlFor="profile-name" icon={User}>
+                    <input
+                      id="profile-name"
+                      value={profile.name}
+                      maxLength={100}
+                      disabled={!isEditing}
+                      onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                      className={inputCls}
+                    />
+                  </Field>
+                  <Field label="Email" htmlFor="profile-email" icon={Mail}>
+                    <input id="profile-email" value={profile.email} disabled className={inputCls} />
+                  </Field>
+                  <Field label="Birthday" htmlFor="profile-birthday" icon={Calendar}>
+                    <input
+                      id="profile-birthday"
+                      type="date"
+                      value={profile.birthday || ""}
+                      max={new Date().toISOString().slice(0, 10)}
+                      disabled={!isEditing}
+                      onChange={(e) => setProfile({ ...profile, birthday: e.target.value })}
+                      className={cn(inputCls, "[color-scheme:dark]")}
+                    />
+                  </Field>
+                  <Field
+                    label="Country"
+                    htmlFor="profile-country"
+                    icon={Globe}
+                    hint={countryLocked ? "Country can only be set once." : isEditing ? "Choose carefully, this can only be set once." : undefined}
+                  >
                     <Select
                       value={profile.country || ""}
                       onValueChange={(value) => setProfile({ ...profile, country: value })}
-                      // allow editing only if user is editing AND country is not already set
-                      disabled={!(isEditing && (profile.country === undefined || profile.country === ""))}
+                      disabled={!isEditing || countryLocked}
                     >
-                      <SelectTrigger className="pl-10 glass border-border/50 focus:border-primary bg-background/50 text-foreground disabled:opacity-70">
+                      <SelectTrigger id="profile-country" className={cn(inputCls, "w-full justify-between")}>
                         <SelectValue placeholder="Select your country" />
                       </SelectTrigger>
-                      <SelectContent>
-                        <div className="px-3 pb-2">
-                          <Input
+                      <SelectContent className="rounded-xl border-white/10">
+                        <div className="p-2">
+                          <input
                             value={countryQuery}
                             onChange={(e) => setCountryQuery(e.target.value)}
-                            placeholder="Search countries..."
-                            className="w-full glass border-border/50 bg-background/50 text-foreground"
+                            onKeyDown={(e) => e.stopPropagation()}
+                            placeholder="Search countries…"
+                            className="h-9 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm outline-none focus:border-white/25"
                           />
                         </div>
                         <div className="max-h-56 overflow-auto">
                           {countries
-                            .filter((c) =>
-                              c.name.toLowerCase().includes(countryQuery.toLowerCase()) ||
-                              c.code.toLowerCase().includes(countryQuery.toLowerCase()),
+                            .filter(
+                              (c) =>
+                                c.name.toLowerCase().includes(countryQuery.toLowerCase()) ||
+                                c.code.toLowerCase().includes(countryQuery.toLowerCase()),
                             )
                             .map((c) => (
                               <SelectItem key={c.code} value={c.code}>
-                                {c.name}
+                                {flag(c.code)} {c.name}
                               </SelectItem>
                             ))}
                         </div>
                       </SelectContent>
                     </Select>
-                  </div>
-                  {/* If country exists and user is editing but not yet allowed, show warning and action */}
-                  {/* If country is set, editing is blocked (country can only be set once) */}
-                  {isEditing && profile.country && (
-                    <div className="mt-2 text-sm text-muted-foreground">Country is set and cannot be changed.</div>
-                  )}
+                  </Field>
                 </div>
-              </div>
+              </Card>
 
-              {isEditing && (
-                <div className="space-y-2">
-                  <Label htmlFor="profile-password" className="text-foreground">
-                    New Password
-                  </Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
+              <Card title="Security" description="Change the password you use to sign in.">
+                {isEditing ? (
+                  <Field
+                    label="New password"
+                    htmlFor="profile-password"
+                    icon={KeyRound}
+                    hint="Leave blank to keep your current password. At least 8 characters."
+                  >
+                    <input
                       id="profile-password"
                       type="password"
+                      autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Leave blank to keep current password"
-                      className="pl-10 glass border-border/50 focus:border-primary bg-background/50 text-foreground placeholder:text-muted-foreground"
+                      placeholder="••••••••"
+                      className={inputCls}
                     />
+                  </Field>
+                ) : (
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+                    <div className="flex items-center gap-3 text-sm">
+                      <KeyRound className="size-4 text-muted-foreground" /> Password
+                      <span className="tracking-widest text-muted-foreground">••••••••</span>
+                    </div>
+                    <button type="button" onClick={() => setIsEditing(true)} className="text-sm font-medium text-muted-foreground hover:text-foreground">
+                      Change
+                    </button>
                   </div>
-                </div>
-              )}
+                )}
+              </Card>
             </div>
-          </div>
-
-          {/* Settings */}
-          <div className="glass-strong rounded-2xl p-6 sm:p-8 mb-6 animate-fade-in" style={{ animationDelay: "200ms" }}>
-            <h2 className="text-xl font-bold text-foreground mb-6 flex items-center gap-2">
-              <Monitor className="h-5 w-5 text-primary" />
-              Preferences
-            </h2>
 
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label className="text-foreground font-medium">Email Notifications</Label>
-                  <p className="text-sm text-muted-foreground">Receive updates about new releases</p>
-                </div>
-                <Switch
-                  checked={settings.emailNotification}
-                  onCheckedChange={async (checked) => {
-                    const next = { ...settings, emailNotification: checked }
-                    setSettings(next)
-                    if (!user) return
-                    try {
-                      await updateUserPreferences(user.uid, {
-                        emailNotification: next.emailNotification,
-                        pushNotification: next.pushNotification,
-                        autoPlayNextEp: next.autoPlayNextEp,
-                        hqQuality: next.hqQuality,
-                      })
-                      toast({ title: 'Preferences updated' })
-                    } catch (e: any) {
-                      toast({ title: 'Failed to update preferences', description: e?.message })
-                    }
-                  }}
-                />
-              </div>
+              <Card title="Preferences">
+                <ul className="-my-2 divide-y divide-white/[0.06]">
+                  {PREFERENCE_ITEMS.map((p) => (
+                    <li key={p.key} className="flex items-center justify-between gap-4 py-3.5">
+                      <div>
+                        <Label htmlFor={`pref-${p.key}`} className="text-sm font-medium">
+                          {p.label}
+                        </Label>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{p.description}</p>
+                      </div>
+                      <Switch id={`pref-${p.key}`} checked={settings[p.key]} onCheckedChange={(c) => updatePreference(p.key, c)} />
+                    </li>
+                  ))}
+                </ul>
+              </Card>
 
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label className="text-foreground font-medium">Push Notifications</Label>
-                  <p className="text-sm text-muted-foreground">Get notified about trending content</p>
-                </div>
-                <Switch
-                  checked={settings.pushNotification}
-                  onCheckedChange={async (checked) => {
-                    const next = { ...settings, pushNotification: checked }
-                    setSettings(next)
-                    if (!user) return
-                    try {
-                      await updateUserPreferences(user.uid, {
-                        emailNotification: next.emailNotification,
-                        pushNotification: next.pushNotification,
-                        autoPlayNextEp: next.autoPlayNextEp,
-                        hqQuality: next.hqQuality,
-                      })
-                      toast({ title: 'Preferences updated' })
-                    } catch (e: any) {
-                      toast({ title: 'Failed to update preferences', description: e?.message })
-                    }
-                  }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label className="text-foreground font-medium">Autoplay Next Episode</Label>
-                  <p className="text-sm text-muted-foreground">Automatically play the next episode</p>
-                </div>
-                <Switch
-                  checked={settings.autoPlayNextEp}
-                  onCheckedChange={async (checked) => {
-                    const next = { ...settings, autoPlayNextEp: checked }
-                    setSettings(next)
-                    if (!user) return
-                    try {
-                      await updateUserPreferences(user.uid, {
-                        emailNotification: next.emailNotification,
-                        pushNotification: next.pushNotification,
-                        autoPlayNextEp: next.autoPlayNextEp,
-                        hqQuality: next.hqQuality,
-                      })
-                      toast({ title: 'Preferences updated' })
-                    } catch (e: any) {
-                      toast({ title: 'Failed to update preferences', description: e?.message })
-                    }
-                  }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label className="text-foreground font-medium">HD Quality</Label>
-                  <p className="text-sm text-muted-foreground">Stream in high definition when available</p>
-                </div>
-                <Switch
-                  checked={settings.hqQuality}
-                  onCheckedChange={async (checked) => {
-                    const next = { ...settings, hqQuality: checked }
-                    setSettings(next)
-                    if (!user) return
-                    try {
-                      await updateUserPreferences(user.uid, {
-                        emailNotification: next.emailNotification,
-                        pushNotification: next.pushNotification,
-                        autoPlayNextEp: next.autoPlayNextEp,
-                        hqQuality: next.hqQuality,
-                      })
-                      toast({ title: 'Preferences updated' })
-                    } catch (e: any) {
-                      toast({ title: 'Failed to update preferences', description: e?.message })
-                    }
-                  }}
-                />
-              </div>
+              <Card title="Account">
+                <p className="mb-4 text-sm text-muted-foreground">Sign out of StreamFlux on this device. Your list stays saved to your account.</p>
+                <Button
+                  variant="outline"
+                  onClick={signOut}
+                  className="w-full rounded-xl border-destructive/30 bg-destructive/10 text-destructive-foreground hover:bg-destructive/20"
+                >
+                  <LogOut className="size-4" /> Sign out
+                </Button>
+              </Card>
             </div>
           </div>
-
-          {/* Danger Zone */}
-          <div
-            className="glass-strong rounded-2xl p-6 sm:p-8 border-2 border-destructive/20 animate-fade-in"
-            style={{ animationDelay: "300ms" }}
-          >
-            <h2 className="text-xl font-bold text-destructive mb-4">Danger Zone</h2>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <p className="text-foreground font-medium mb-1">Sign Out</p>
-                <p className="text-sm text-muted-foreground">Sign out of your account on this device</p>
-              </div>
-              <Button
-                variant="destructive"
-                className="w-full sm:w-auto"
-                onClick={async () => {
-                  try {
-                    const { signOutAndClear } = await import('@/lib/firebase')
-                    await signOutAndClear()
-                    toast({ title: 'Signed out' })
-                    // navigate to home
-                    window.location.href = '/'
-                  } catch (e: any) {
-                    toast({ title: 'Failed to sign out', description: e?.message })
-                  }
-                }}
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                Sign Out
-              </Button>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
+        </main>
+        <SiteFooter />
+      </div>
     </RequireAuth>
+  )
+}
+
+const inputCls =
+  "h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] pl-10 pr-3 text-sm outline-none transition-all focus:border-white/25 focus:bg-white/[0.06] disabled:cursor-default disabled:border-transparent disabled:bg-white/[0.02] disabled:text-foreground/80"
+
+function Card({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-white/[0.06] bg-card/50 p-6 sm:p-7">
+      <div className="mb-5">
+        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Field({
+  label,
+  htmlFor,
+  icon: Icon,
+  hint,
+  children,
+}: {
+  label: string
+  htmlFor: string
+  icon: React.ComponentType<{ className?: string }>
+  hint?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={htmlFor} className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </Label>
+      <div className="relative">
+        <Icon className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
+        {children}
+      </div>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  )
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-foreground/80">
+      {children}
+    </span>
   )
 }

@@ -21,6 +21,8 @@ export interface Movie {
 export interface MovieDetails extends Movie {
   genres?: { id: number; name: string }[]
   runtime?: number | null
+  tagline?: string
+  vote_count?: number
   adult?: boolean
   budget?: number
   revenue?: number
