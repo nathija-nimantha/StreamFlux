@@ -11,26 +11,11 @@ import { getTrendingMovies } from "@/lib/tmdb-actions"
 import { tmdbImage } from "@/lib/genres"
 
 export default function AuthPage() {
-  const [isLogin, setIsLogin] = useState(true)
   const searchParams = useSearchParams()
   const router = useRouter()
-
-  useEffect(() => {
-    let handled = false
-    try {
-      if (sessionStorage.getItem("auth.showSignup") === "1") {
-        setIsLogin(false)
-        sessionStorage.removeItem("auth.showSignup")
-        handled = true
-      }
-    } catch {
-      // ignore sessionStorage errors
-    }
-    if (!handled) setIsLogin(searchParams.get("mode") !== "signup")
-  }, [searchParams])
+  const isLogin = searchParams.get("mode") !== "signup"
 
   const switchTo = (login: boolean) => {
-    setIsLogin(login)
     router.replace(login ? "/auth?mode=signin" : "/auth?mode=signup", { scroll: false })
   }
 

@@ -1,21 +1,27 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
 import Link from "next/link"
 import { ArrowRight, Flame } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LOCAL_USER_KEY } from "@/lib/firebase"
 
+const subscribeStorage = (onChange: () => void) => {
+  window.addEventListener("storage", onChange)
+  return () => window.removeEventListener("storage", onChange)
+}
+
+const readLoggedIn = () => {
+  try {
+    return !!localStorage.getItem(LOCAL_USER_KEY)
+  } catch {
+    return false // storage unavailable
+  }
+}
+
+/** True when this browser has a cached signed-in user. Always false during server rendering. */
 export function useIsLoggedIn() {
-  const [loggedIn, setLoggedIn] = useState(false)
-  useEffect(() => {
-    try {
-      setLoggedIn(!!localStorage.getItem(LOCAL_USER_KEY))
-    } catch {
-      // storage unavailable
-    }
-  }, [])
-  return loggedIn
+  return useSyncExternalStore(subscribeStorage, readLoggedIn, () => false)
 }
 
 export function LandingCta({ secondary = true }: { secondary?: boolean }) {

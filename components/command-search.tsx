@@ -51,25 +51,24 @@ export function CommandSearchProvider({ children }: { children: React.ReactNode 
 function CommandSearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const router = useRouter()
   const [query, setQuery] = useState("")
-  const [results, setResults] = useState<SearchResult[]>([])
-  const [loading, setLoading] = useState(false)
+  // Results are stored with the query they answer, so "loading" can be derived instead of set
+  const [data, setData] = useState<{ q: string; results: SearchResult[] }>({ q: "", results: [] })
+  const [wasOpen, setWasOpen] = useState(open)
   const abortRef = useRef<AbortController | null>(null)
 
-  useEffect(() => {
-    if (!open) {
-      setQuery("")
-      setResults([])
-    }
-  }, [open])
+  // Start fresh every time the dialog closes (state adjusted during render, not in an effect)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) setQuery("")
+  }
+
+  const q = query.trim()
+  const active = q.length >= 2
+  const results = active ? data.results : []
+  const loading = active && data.q !== q
 
   useEffect(() => {
-    const q = query.trim()
-    if (q.length < 2) {
-      setResults([])
-      setLoading(false)
-      return
-    }
-    setLoading(true)
+    if (!active) return
     const timer = setTimeout(async () => {
       abortRef.current?.abort()
       const ctrl = new AbortController()
@@ -77,15 +76,14 @@ function CommandSearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=12`, { signal: ctrl.signal })
         const json = await res.json()
-        setResults(json.results ?? [])
+        setData({ q, results: json.results ?? [] })
       } catch {
         // aborted or failed: keep previous results
-      } finally {
-        if (!ctrl.signal.aborted) setLoading(false)
+        if (!ctrl.signal.aborted) setData((d) => ({ q, results: d.results }))
       }
     }, 220)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [q, active])
 
   const go = useCallback(
     (href: string) => {
@@ -97,7 +95,6 @@ function CommandSearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
   const movies = results.filter((r) => r.type === "movie").slice(0, 6)
   const anime = results.filter((r) => r.type === "anime").slice(0, 6)
-  const q = query.trim()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
