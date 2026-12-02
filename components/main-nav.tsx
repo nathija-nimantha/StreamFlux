@@ -56,7 +56,7 @@ function TopBar() {
         "fixed inset-x-0 top-0 z-50 transition-[background-color,backdrop-filter,border-color] duration-300",
         scrolled
           ? "border-b border-white/[0.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150"
-          : "border-b border-transparent bg-gradient-to-b from-background/80 to-transparent",
+          : "border-b border-transparent bg-gradient-to-b bg-origin-border from-background/80 to-transparent",
       )}
     >
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 sm:px-6 lg:px-10">
