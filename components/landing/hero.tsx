@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Star } from "lucide-react"
 import { HeroSearch } from "@/components/landing/hero-search"
 import { Serif } from "@/components/landing/section-heading"
+import { Aurora } from "@/components/aurora"
 
 export interface RingPoster {
   key: string
@@ -66,22 +67,6 @@ export function Hero({ posters, suggestions }: { posters: RingPoster[]; suggesti
       <PosterRing posters={posters} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-background to-transparent" />
     </section>
-  )
-}
-
-function Aurora() {
-  return (
-    <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
-      <div className="absolute -left-[10%] -top-[20%] h-[70%] w-[55%] animate-aurora rounded-full bg-brand/25 blur-[130px]" />
-      <div
-        className="absolute -right-[10%] top-[5%] h-[65%] w-[50%] animate-aurora rounded-full bg-brand-2/25 blur-[130px]"
-        style={{ animationDelay: "-6s" }}
-      />
-      <div
-        className="absolute bottom-[0%] left-[30%] h-[45%] w-[40%] animate-aurora rounded-full bg-[oklch(0.55_0.18_290/0.22)] blur-[140px]"
-        style={{ animationDelay: "-12s" }}
-      />
-    </div>
   )
 }
 

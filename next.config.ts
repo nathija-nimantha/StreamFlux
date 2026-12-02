@@ -29,8 +29,8 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "s4.anilist.co",
       },
-      // YouTube thumbnails or embeds are not used with next/image, but add if needed:
-      // { protocol: "https", hostname: "i.ytimg.com" },
+      // YouTube trailer thumbnails
+      { protocol: "https", hostname: "i.ytimg.com" },
     ],
   },
   async headers() {

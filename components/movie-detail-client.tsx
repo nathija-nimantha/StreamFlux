@@ -1,7 +1,9 @@
 "use client"
 
 import { Star } from "lucide-react"
-import { DetailHero, FactsCard, MetaDot, PeopleRail } from "@/components/detail-parts"
+import { DetailHero, FactsCard, MetaDot, PeopleRail, TrailerPreview } from "@/components/detail-parts"
+import { RailHeading } from "@/components/media-rail"
+import { Serif } from "@/components/landing/section-heading"
 import { MediaRail, RailItem } from "@/components/media-rail"
 import { MovieCard } from "@/components/movie-card"
 import { SiteFooter } from "@/components/site-footer"
@@ -76,6 +78,7 @@ export function MovieDetailClient({ movie }: { movie: MovieDetails }) {
         genres={genres}
         overview={movie.overview ?? ""}
         trailerKey={trailer?.key}
+        score={movie.vote_average}
         favorite={{
           id: movie.id,
           title: movie.title,
@@ -90,11 +93,28 @@ export function MovieDetailClient({ movie }: { movie: MovieDetails }) {
         }}
       />
 
-      <div className="mx-auto grid max-w-[1600px] gap-10 pt-6 lg:grid-cols-[1fr_340px] lg:px-10">
-        <div className="min-w-0 space-y-12 [&>section>div:first-child]:lg:px-0 [&>section>div:last-child]:lg:px-0">
-          <PeopleRail title="Top cast" people={cast} />
+      <div className="mx-auto grid max-w-[1600px] items-start gap-12 pt-10 lg:grid-cols-[1fr_360px] lg:px-10">
+        <div className="min-w-0 space-y-16 [&>section>div:first-child]:lg:px-0 [&>section>div:last-child]:lg:px-0">
+          {trailer?.key && (
+            <TrailerPreview
+              title={movie.title}
+              trailerKey={trailer.key}
+              cover={movie.backdrop_path ? tmdbImage(movie.backdrop_path, "w1280") : null}
+              heading={
+                <RailHeading
+                  eyebrow="Trailer"
+                  title={
+                    <>
+                      See it <Serif>in motion</Serif>
+                    </>
+                  }
+                />
+              }
+            />
+          )}
+          <PeopleRail eyebrow="Cast" title={<>The <Serif>faces</Serif> on screen</>} people={cast} />
           {similar.length > 0 && (
-            <MediaRail title="More like this">
+            <MediaRail eyebrow="Keep watching" title={<>More <Serif>like this</Serif></>}>
               {similar.map((m, i) => (
                 <RailItem key={m.id}>
                   <MovieCard movie={m} index={i} />

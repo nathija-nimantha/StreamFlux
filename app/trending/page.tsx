@@ -6,12 +6,14 @@ import { Clapperboard, Flame, LayoutGrid, SlidersHorizontal, Sparkles, X } from 
 import { MainNav } from "@/components/main-nav"
 import { RequireAuth } from "@/components/require-auth"
 import { MovieCard } from "@/components/movie-card"
-import { AnimeCard } from "@/components/anime-card"
+import { AnimeCard, animeTitle } from "@/components/anime-card"
+import { WideCard } from "@/components/rail-cards"
+import { animeHref } from "@/lib/anime-ref"
 import { PosterCardSkeleton } from "@/components/poster-card"
 import { CardGrid, EmptyState, PageHeader, Segmented } from "@/components/page-shell"
 import { SiteFooter } from "@/components/site-footer"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { MOVIE_GENRES } from "@/lib/genres"
+import { genreNames, MOVIE_GENRES, tmdbImage, yearOf } from "@/lib/genres"
 import type { AniListMedia } from "@/lib/anilist-actions"
 
 interface TrendingItem {
@@ -21,6 +23,7 @@ interface TrendingItem {
   vote_average: number
   release_date: string
   overview?: string
+  backdrop_path?: string
   genre_ids?: number[]
   type?: "movie" | "anime"
   anime?: AniListMedia
@@ -69,6 +72,10 @@ export default function TrendingPage() {
   }, [timeWindow, genre, sortBy, minRating, year, contentType])
 
   const filtersActive = genre !== "all" || minRating !== "any" || year !== "any"
+  // The top three get landscape cards when they all have wide art
+  const top = items.slice(0, 3)
+  const podium = items.length >= 8 && top.every((t) => podiumArt(t)) ? top : []
+  const rest = items.slice(podium.length)
   const reset = () => {
     setGenre("all")
     setMinRating("any")
@@ -177,15 +184,31 @@ export default function TrendingPage() {
             />
           ) : (
             <>
-              <p className="mb-6 text-sm text-muted-foreground">{items.length} titles</p>
+              {podium.length === 3 && (
+                <section aria-label="Top three" className="mb-14">
+                  <p className="mb-5 flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-brand">
+                    <span className="h-px w-5 bg-brand/60" aria-hidden />
+                    Leading the chart
+                  </p>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {podium.map((item, i) => (
+                      <WideCard key={`${item.type}-${item.id}`} index={i} rank={i + 1} className="w-full sm:w-full lg:w-full" item={podiumTitle(item)} badge={item.type === "anime" ? "Anime" : "Movie"} />
+                    ))}
+                  </div>
+                </section>
+              )}
+              <p className="mb-6 flex items-center gap-3 text-sm text-muted-foreground">
+                <span className="font-display text-2xl italic text-foreground">{items.length}</span> titles on the chart
+              </p>
               <CardGrid>
-                {items.map((item, index) =>
-                  item.type === "anime" && item.anime ? (
-                    <AnimeCard key={`a-${item.id}`} anime={item.anime} index={index} />
+                {rest.map((item, i) => {
+                  const rank = i + 1 + podium.length
+                  return item.type === "anime" && item.anime ? (
+                    <AnimeCard key={`a-${item.id}`} anime={item.anime} index={i} rank={rank} />
                   ) : (
-                    <MovieCard key={`m-${item.id}`} movie={item} index={index} />
-                  ),
-                )}
+                    <MovieCard key={`m-${item.id}`} movie={item} index={i} rank={rank} />
+                  )
+                })}
               </CardGrid>
             </>
           )}
@@ -194,6 +217,26 @@ export default function TrendingPage() {
       </div>
     </RequireAuth>
   )
+}
+
+function podiumArt(t: TrendingItem) {
+  return t.type === "anime" ? t.anime?.bannerImage || "" : t.backdrop_path ? tmdbImage(t.backdrop_path, "w780") : ""
+}
+
+function podiumTitle(t: TrendingItem) {
+  if (t.type === "anime" && t.anime) {
+    const a = t.anime
+    return {
+      key: t.id,
+      href: animeHref(a.id),
+      title: animeTitle(a),
+      image: podiumArt(t),
+      rating: a.averageScore ? a.averageScore / 10 : null,
+      year: String(a.seasonYear || a.startDate?.year || ""),
+      meta: (a.genres ?? []).slice(0, 2).join(", "),
+    }
+  }
+  return { key: t.id, href: `/movie/${t.id}`, title: t.title, image: podiumArt(t), rating: t.vote_average, year: yearOf(t.release_date), meta: genreNames(t.genre_ids, 2).join(", ") }
 }
 
 function FilterSelect({

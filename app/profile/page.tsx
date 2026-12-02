@@ -3,6 +3,9 @@
 import type React from "react"
 import { useState, useSyncExternalStore } from "react"
 import Link from "next/link"
+import NextImage from "next/image"
+import { tmdbImage } from "@/lib/genres"
+import { Aurora } from "@/components/aurora"
 import { Calendar, Camera, Globe, Heart, KeyRound, Loader2, LogOut, Mail, Pencil, User, X } from "lucide-react"
 import { MainNav } from "@/components/main-nav"
 import { RequireAuth } from "@/components/require-auth"
@@ -45,6 +48,19 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<LocalUserProfile>(() => profileStore.getProfile())
   const [newPassword, setNewPassword] = useState("")
   const favoriteCount = useSyncExternalStore(subscribeFavorites, () => favoritesStore.getFavorites().length, () => 0)
+  // A string snapshot keeps useSyncExternalStore stable (a new array each read would loop)
+  const posterKey = useSyncExternalStore(
+    subscribeFavorites,
+    () =>
+      favoritesStore
+        .getFavorites()
+        .filter((f) => f.poster_path)
+        .slice(0, 12)
+        .map((f) => f.poster_path)
+        .join("|"),
+    () => "",
+  )
+  const bannerPosters = posterKey ? posterKey.split("|") : []
   const [tempAvatarBlob, setTempAvatarBlob] = useState<Blob | null>(null)
   const [settings, setSettings] = useState<UserPreferences>(DEFAULT_PREFERENCES)
   const [countryQuery, setCountryQuery] = useState("")
@@ -230,10 +246,22 @@ export default function ProfilePage() {
       <div className="min-h-screen bg-background">
         <MainNav />
 
-        <main className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 sm:pt-28 lg:px-8">
+        <main className="relative isolate mx-auto max-w-6xl px-4 pt-24 sm:px-6 sm:pt-28 lg:px-8">
+          <Aurora subtle className="-inset-x-40 bottom-auto h-[40rem]" />
           {/* Identity card */}
           <section className="relative overflow-hidden rounded-3xl border border-white/[0.06] bg-card/60">
-            <div className="grain relative h-32 bg-[radial-gradient(80%_140%_at_0%_0%,oklch(0.82_0.15_70/0.45),transparent_60%),radial-gradient(70%_140%_at_100%_100%,oklch(0.7_0.2_15/0.45),transparent_60%)] sm:h-40" />
+            <div className="grain relative h-36 overflow-hidden bg-[radial-gradient(80%_140%_at_0%_0%,oklch(0.82_0.15_70/0.45),transparent_60%),radial-gradient(70%_140%_at_100%_100%,oklch(0.7_0.2_15/0.45),transparent_60%)] sm:h-52">
+              {/* the user's own saved posters, as a faded strip */}
+              {bannerPosters.length >= 4 && (
+                <div aria-hidden className="absolute -inset-x-10 -top-6 flex -rotate-3 gap-3 opacity-40 [mask-image:linear-gradient(to_bottom,#000_30%,transparent)]">
+                  {[...bannerPosters, ...bannerPosters].slice(0, 16).map((src, i) => (
+                    <div key={i} className="relative aspect-[2/3] h-56 shrink-0 overflow-hidden rounded-xl">
+                      <NextImage src={tmdbImage(src, "w185")} alt="" fill sizes="150px" className="object-cover" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="flex flex-col gap-6 px-6 pb-6 sm:flex-row sm:items-end sm:px-8 sm:pb-8">
               <div className="group relative -mt-14 w-fit sm:-mt-16">
                 <Avatar className="size-28 border-4 border-card sm:size-32">
@@ -250,7 +278,8 @@ export default function ProfilePage() {
               </div>
 
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{profile.name || "Your profile"}</h1>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand">Your profile</p>
+                <h1 className="mt-1 truncate text-3xl font-semibold tracking-[-0.035em] sm:text-[2.6rem]">{profile.name || "Welcome"}</h1>
                 <p className="truncate text-muted-foreground">{profile.email}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <Chip>

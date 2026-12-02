@@ -27,6 +27,7 @@ export function AnimeHeroCarousel() {
                 id: a.id,
                 title,
                 backdrop: a.bannerImage!,
+                poster: a.coverImage?.large || undefined,
                 overview: plainText(a.description),
                 rating: a.averageScore ? a.averageScore / 10 : null,
                 year,

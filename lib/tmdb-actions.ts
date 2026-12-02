@@ -18,13 +18,13 @@ export interface Movie {
   genre_ids?: number[]
   original_title?: string
   original_language?: string
+  vote_count?: number
 }
 
 export interface MovieDetails extends Movie {
   genres?: { id: number; name: string }[]
   runtime?: number | null
   tagline?: string
-  vote_count?: number
   adult?: boolean
   budget?: number
   revenue?: number
