@@ -5,11 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight, ArrowUpRight } from "lucide-react"
 import { PosterCardSkeleton } from "@/components/poster-card"
+import { RankedCardSkeleton, WideCardSkeleton } from "@/components/rail-cards"
 import { cn } from "@/lib/utils"
 
 interface MediaRailProps {
-  title: string
+  title: React.ReactNode
   eyebrow?: string
+  description?: string
   href?: string
   loading?: boolean
   empty?: boolean
@@ -17,9 +19,11 @@ interface MediaRailProps {
   itemClassName?: string
   /** Align with max-w-7xl page content instead of the wide app layout */
   contained?: boolean
+  /** Placeholder shape while loading */
+  skeleton?: "poster" | "ranked" | "wide"
 }
 
-export function MediaRail({ title, eyebrow, href, loading, empty, children, itemClassName, contained }: MediaRailProps) {
+export function MediaRail({ title, eyebrow, description, href, loading, empty, children, itemClassName, contained, skeleton = "poster" }: MediaRailProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [canLeft, setCanLeft] = useState(false)
   const [canRight, setCanRight] = useState(false)
@@ -55,18 +59,15 @@ export function MediaRail({ title, eyebrow, href, loading, empty, children, item
       <div
         className={cn(
           "mx-auto flex items-end justify-between gap-4 px-4 sm:px-6",
-          contained ? "mb-5 max-w-7xl lg:px-8" : "mb-4 max-w-[1600px] lg:px-10",
+          contained ? "mb-5 max-w-7xl lg:px-8" : "mb-5 max-w-[1600px] lg:px-10",
         )}
       >
-        <div>
-          {eyebrow && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand">{eyebrow}</p>}
-          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h2>
-        </div>
+        <RailHeading eyebrow={eyebrow} title={title} description={description} />
         <div className="flex items-center gap-2">
           {href && (
             <Link
               href={href}
-              className="group/link flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="group/link flex h-8 items-center gap-1 rounded-full border border-white/10 px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground"
             >
               See all
               <ArrowUpRight className="size-4 transition-transform group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5" />
@@ -86,21 +87,43 @@ export function MediaRail({ title, eyebrow, href, loading, empty, children, item
       <div
         ref={ref}
         className={cn(
-          "scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-2 sm:gap-4 sm:px-6 [scroll-padding-inline:1rem] sm:[scroll-padding-inline:1.5rem]",
+          "scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-4 pt-2 sm:gap-4 sm:px-6 [scroll-padding-inline:1rem] sm:[scroll-padding-inline:1.5rem]",
           contained
             ? "lg:px-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:[scroll-padding-inline:max(2rem,calc((100vw-80rem)/2+2rem))]"
             : "lg:px-10 lg:[scroll-padding-inline:2.5rem]",
         )}
       >
         {loading
-          ? Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className={cn("w-[42%] shrink-0 snap-start sm:w-[180px] lg:w-[200px]", itemClassName)}>
-                <PosterCardSkeleton />
-              </div>
-            ))
+          ? Array.from({ length: skeleton === "wide" ? 4 : 8 }).map((_, i) =>
+              skeleton === "ranked" ? (
+                <RankedCardSkeleton key={i} />
+              ) : skeleton === "wide" ? (
+                <WideCardSkeleton key={i} />
+              ) : (
+                <div key={i} className={cn("w-[42%] shrink-0 snap-start sm:w-[180px] lg:w-[200px]", itemClassName)}>
+                  <PosterCardSkeleton />
+                </div>
+              ),
+            )
           : children}
       </div>
     </section>
+  )
+}
+
+/** Section heading used across the app: a lined eyebrow over a large title (titles may include <Serif>). */
+export function RailHeading({ eyebrow, title, description }: { eyebrow?: string; title: React.ReactNode; description?: string }) {
+  return (
+    <div className="min-w-0">
+      {eyebrow && (
+        <p className="mb-2 flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-brand">
+          <span className="h-px w-5 bg-brand/60" aria-hidden />
+          {eyebrow}
+        </p>
+      )}
+      <h2 className="text-2xl font-semibold tracking-[-0.025em] text-balance sm:text-[1.75rem]">{title}</h2>
+      {description && <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{description}</p>}
+    </div>
   )
 }
 

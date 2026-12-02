@@ -1,7 +1,9 @@
 "use client"
 
 import { Heart, Star, TrendingUp } from "lucide-react"
-import { DetailHero, FactsCard, MetaDot, PeopleRail } from "@/components/detail-parts"
+import { DetailHero, FactsCard, MetaDot, PeopleRail, TrailerPreview } from "@/components/detail-parts"
+import { RailHeading } from "@/components/media-rail"
+import { Serif } from "@/components/landing/section-heading"
 import { MediaRail, RailItem } from "@/components/media-rail"
 import { AnimeCard, animeTitle } from "@/components/anime-card"
 import { SiteFooter } from "@/components/site-footer"
@@ -71,6 +73,7 @@ export function AnimeDetailClient({ anime }: { anime: AniListMediaDetails }) {
         genres={anime.genres ?? []}
         overview={description}
         trailerKey={trailerKey}
+        score={score}
         favorite={{
           id: anime.id,
           title,
@@ -84,8 +87,8 @@ export function AnimeDetailClient({ anime }: { anime: AniListMediaDetails }) {
         }}
       />
 
-      <div className="mx-auto grid max-w-[1600px] gap-10 pt-6 lg:grid-cols-[1fr_340px] lg:px-10">
-        <div className="min-w-0 space-y-12 [&>section>div:first-child]:lg:px-0 [&>section>div:last-child]:lg:px-0">
+      <div className="mx-auto grid max-w-[1600px] items-start gap-12 pt-10 lg:grid-cols-[1fr_360px] lg:px-10">
+        <div className="min-w-0 space-y-16 [&>section>div:first-child]:lg:px-0 [&>section>div:last-child]:lg:px-0">
           {!anime.tmdb && (
             <div className="grid grid-cols-3 gap-3 px-4 sm:px-6 lg:px-0">
               <Stat icon={Star} label="Mean score" value={anime.meanScore ? `${anime.meanScore}%` : "—"} />
@@ -93,9 +96,30 @@ export function AnimeDetailClient({ anime }: { anime: AniListMediaDetails }) {
               <Stat icon={Heart} label="Favourites" value={anime.favourites ? compact(anime.favourites) : "—"} />
             </div>
           )}
-          <PeopleRail title={anime.tmdb ? "Cast" : "Characters"} people={characters} />
+          {trailerKey && (
+            <TrailerPreview
+              title={title}
+              trailerKey={trailerKey}
+              cover={anime.bannerImage}
+              heading={
+                <RailHeading
+                  eyebrow="Trailer"
+                  title={
+                    <>
+                      See it <Serif>in motion</Serif>
+                    </>
+                  }
+                />
+              }
+            />
+          )}
+          <PeopleRail
+            eyebrow={anime.tmdb ? "Cast" : "Characters"}
+            title={anime.tmdb ? <>The <Serif>voices</Serif></> : <>Meet the <Serif>cast</Serif></>}
+            people={characters}
+          />
           {recs.length > 0 && (
-            <MediaRail title="If you liked this">
+            <MediaRail eyebrow="Keep watching" title={<>If you <Serif>liked this</Serif></>}>
               {recs.map((r, i) => (
                 <RailItem key={r.id}>
                   <AnimeCard anime={r as AniListMedia} index={i} />
@@ -127,10 +151,11 @@ const compact = (n: number) => new Intl.NumberFormat("en-US", { notation: "compa
 
 function Stat({ icon: Icon, label, value }: { icon: typeof Star; label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-white/[0.06] bg-card/50 p-4 sm:p-5">
+    <div className="relative overflow-hidden rounded-[1.5rem] border border-white/[0.08] bg-white/[0.03] p-4 sm:p-6">
+      <div aria-hidden className="absolute -right-6 -top-6 size-24 rounded-full bg-brand/10 blur-2xl" />
       <Icon className="size-4 text-brand" />
-      <p className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">{value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-4 font-display text-3xl italic leading-none sm:text-4xl">{value}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{label}</p>
     </div>
   )
 }

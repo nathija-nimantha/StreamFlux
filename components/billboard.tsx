@@ -13,6 +13,8 @@ export interface BillboardItem {
   id: number
   title: string
   backdrop: string
+  /** Portrait art for the "Up next" queue */
+  poster?: string
   overview: string
   rating?: number | null
   year?: string
@@ -76,9 +78,24 @@ export function Billboard({ items, loading, eyebrow, interval = 8 }: BillboardPr
 
       <div className="mx-auto flex h-full max-w-[1600px] items-end px-4 pb-16 sm:px-6 sm:pb-24 lg:px-10">
         <div key={current.id} className="max-w-2xl space-y-5">
-          <p className="animate-fade-in-up text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">{eyebrow(index)}</p>
+          <p className="flex animate-fade-in-up items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-brand">
+            <span className="font-display text-2xl font-normal normal-case italic tracking-normal text-foreground">
+              {String(index + 1).padStart(2, "0")}
+              <span className="text-foreground/40"> / {String(items.length).padStart(2, "0")}</span>
+            </span>
+            <span className="h-px w-6 bg-brand/60" aria-hidden />
+            {eyebrow(index)}
+          </p>
           <h1
-            className="animate-fade-in-up text-4xl font-semibold leading-[1.02] tracking-tight text-balance sm:text-6xl lg:text-7xl"
+            className={cn(
+              "line-clamp-3 animate-fade-in-up font-semibold leading-[0.98] tracking-[-0.04em] text-balance drop-shadow-[0_4px_30px_rgba(0,0,0,0.5)]",
+              // long titles (common for anime) get a smaller size so they never run under the nav
+              current.title.length > 36
+                ? "text-3xl sm:text-5xl lg:text-[3.5rem]"
+                : current.title.length > 22
+                  ? "text-4xl sm:text-6xl lg:text-[4.25rem]"
+                  : "text-[2.6rem] sm:text-6xl lg:text-[5.25rem]",
+            )}
             style={{ animationDelay: "60ms" }}
           >
             {current.title}
@@ -109,7 +126,7 @@ export function Billboard({ items, loading, eyebrow, interval = 8 }: BillboardPr
             </p>
           )}
           <div className="flex animate-fade-in-up flex-wrap gap-3 pt-1" style={{ animationDelay: "240ms" }}>
-            <Button asChild size="lg" className="h-12 rounded-full px-7 text-[15px] font-semibold shadow-lg shadow-black/30">
+            <Button asChild size="lg" className="h-12 rounded-full px-7 text-[15px] font-semibold shadow-[0_10px_40px_-10px_rgba(255,255,255,0.35)] transition-transform hover:scale-[1.03]">
               <Link href={current.href}>
                 <Info className="size-5" />
                 View details
@@ -119,33 +136,51 @@ export function Billboard({ items, loading, eyebrow, interval = 8 }: BillboardPr
           </div>
         </div>
 
-        {/* Thumbnail switcher (desktop) */}
-        <div className="absolute bottom-24 right-10 hidden gap-3 xl:flex" role="tablist" aria-label="Choose featured title">
-          {items.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={i === index}
-              aria-label={item.title}
-              onClick={() => setIndex(i)}
-              className={cn(
-                "group/thumb relative h-[72px] w-32 overflow-hidden rounded-lg ring-1 transition-all duration-300",
-                i === index ? "ring-white/80" : "opacity-60 ring-white/10 hover:opacity-100",
-              )}
-            >
-              {item.backdrop && <Image src={item.backdrop} alt="" fill sizes="128px" className="object-cover" />}
-              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-white/20">
-                {i === index && (
-                  <span
-                    className="block h-full origin-left animate-progress bg-white"
-                    style={{ ["--progress-duration" as string]: `${interval}s`, animationPlayState: paused ? "paused" : "running" }}
-                    onAnimationEnd={next}
-                  />
-                )}
-              </span>
-            </button>
-          ))}
+        {/* Up next queue (desktop) */}
+        <div
+          className="absolute bottom-20 right-10 hidden w-[340px] rounded-3xl border border-white/10 bg-background/45 p-3 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl xl:block"
+          role="tablist"
+          aria-label="Choose featured title"
+        >
+          <p className="px-2 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Up next</p>
+          <ul className="space-y-1">
+            {items.map((item, i) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={i === index}
+                  onClick={() => setIndex(i)}
+                  className={cn(
+                    "group/q relative flex w-full items-center gap-3 overflow-hidden rounded-2xl p-2 text-left transition-colors",
+                    i === index ? "bg-white/[0.09]" : "hover:bg-white/[0.05]",
+                  )}
+                >
+                  <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-white/10">
+                    {(item.poster || item.backdrop) && (
+                      <Image src={item.poster || item.backdrop} alt="" fill sizes="40px" className="object-cover" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block truncate text-sm font-medium", i === index ? "text-foreground" : "text-foreground/70")}>{item.title}</span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      {[item.year, ...item.tags.slice(0, 1)].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className={cn("font-display text-xl italic", i === index ? "text-brand" : "text-foreground/25")}>{i + 1}</span>
+                  <span className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full">
+                    {i === index && (
+                      <span
+                        className="block h-full origin-left animate-progress bg-brand-gradient"
+                        style={{ ["--progress-duration" as string]: `${interval}s`, animationPlayState: paused ? "paused" : "running" }}
+                        onAnimationEnd={next}
+                      />
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* Progress dots (mobile / tablet) */}

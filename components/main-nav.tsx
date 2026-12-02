@@ -51,18 +51,18 @@ function TopBar() {
     .join("")
 
   return (
-    <header
-      className={cn(
-        "fixed inset-x-0 top-0 z-50 transition-[background-color,backdrop-filter,border-color] duration-300",
-        scrolled
-          ? "border-b border-white/[0.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150"
-          : "border-b border-transparent bg-gradient-to-b bg-origin-border from-background/80 to-transparent",
-      )}
-    >
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 sm:px-6 lg:px-10">
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4">
+      <div
+        className={cn(
+          "mx-auto flex h-14 items-center gap-4 rounded-full border pl-4 pr-2 transition-all duration-500 ease-[cubic-bezier(.22,1,.36,1)] sm:pl-5",
+          scrolled
+            ? "max-w-6xl border-white/10 bg-background/70 shadow-[0_16px_50px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl backdrop-saturate-150"
+            : "max-w-[1600px] border-white/[0.07] bg-background/25 backdrop-blur-md",
+        )}
+      >
         <Logo href="/home" />
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-0.5 md:flex" aria-label="Main">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/")
             return (
@@ -71,22 +71,23 @@ function TopBar() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
-                  active ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "relative rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                  active ? "bg-white/[0.09] text-foreground" : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                 )}
               >
                 {item.label}
+                {active && <span aria-hidden className="absolute bottom-1 left-1/2 h-[3px] w-3 -translate-x-1/2 rounded-full bg-brand-gradient" />}
               </Link>
             )
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
             onClick={open}
             aria-label="Search"
-            className="group flex h-9 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 text-sm text-muted-foreground transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-foreground sm:w-64"
+            className="group flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-sm text-muted-foreground transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-foreground sm:w-60"
           >
             <Search className="size-4" />
             <span className="hidden flex-1 text-left sm:inline">Search titles…</span>
@@ -96,8 +97,8 @@ function TopBar() {
             </span>
           </button>
 
-          <Link href="/profile" aria-label="Profile" className="rounded-full ring-2 ring-transparent transition hover:ring-white/20">
-            <Avatar className="size-9 border border-white/10">
+          <Link href="/profile" aria-label="Profile" className="rounded-full p-0.5 ring-1 ring-white/10 transition hover:ring-brand/60">
+            <Avatar className="size-9">
               <AvatarImage src={profile?.avatar || undefined} alt={name || "Profile"} className="object-cover" />
               <AvatarFallback className="bg-brand-gradient text-xs font-semibold text-primary-foreground">
                 {initials || "SF"}

@@ -10,6 +10,9 @@ import { AnimeCard } from "@/components/anime-card"
 import { PosterCardSkeleton } from "@/components/poster-card"
 import { CardGrid, EmptyState, PageHeader, Segmented } from "@/components/page-shell"
 import { SiteFooter } from "@/components/site-footer"
+import { MovieRow } from "@/components/movie-row"
+import { AnimeRow } from "@/components/anime-row"
+import { Serif } from "@/components/landing/section-heading"
 import { searchMovies, type Movie } from "@/lib/tmdb-actions"
 import type { AniListMedia } from "@/lib/anilist-actions"
 import { fetchAnime } from "@/lib/anime-api"
@@ -63,7 +66,14 @@ export default function SearchPage() {
     <RequireAuth>
       <div className="min-h-screen bg-background">
         <MainNav />
-        <PageHeader eyebrow="Search" title="Find something to watch">
+        <PageHeader
+          eyebrow="Search"
+          title={
+            <>
+              Find something <Serif>to watch</Serif>
+            </>
+          }
+        >
           <div className="space-y-5">
             <label className="group relative block max-w-3xl">
               <span className="sr-only">Search movies and anime</span>
@@ -76,7 +86,7 @@ export default function SearchPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 maxLength={100}
                 placeholder="Titles, characters, franchises…"
-                className="h-16 w-full rounded-2xl border border-white/10 bg-white/[0.04] pl-14 pr-14 text-lg outline-none transition-all placeholder:text-muted-foreground focus:border-white/25 focus:bg-white/[0.06] focus:shadow-[0_0_0_6px_oklch(0.82_0.15_70/0.12)] [&::-webkit-search-cancel-button]:hidden"
+                className="h-[4.25rem] w-full rounded-full border border-white/10 bg-white/[0.05] pl-14 pr-14 text-lg shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl outline-none transition-all placeholder:text-muted-foreground focus:border-white/25 focus:bg-white/[0.06] focus:shadow-[0_0_0_6px_oklch(0.82_0.15_70/0.12)] [&::-webkit-search-cancel-button]:hidden"
               />
               {loading ? (
                 <Loader2 className="absolute right-5 top-1/2 size-5 -translate-y-1/2 animate-spin text-muted-foreground" />
@@ -117,15 +127,15 @@ export default function SearchPage() {
               ))}
             </CardGrid>
           ) : !searched ? (
-            <div>
-              <p className="mb-4 text-sm text-muted-foreground">Popular searches</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-muted-foreground">Try</p>
               <div className="flex flex-wrap gap-2">
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setQuery(s)}
-                    className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm transition-colors hover:border-white/20 hover:bg-white/[0.08]"
+                    className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm transition-all hover:-translate-y-0.5 hover:border-brand/40 hover:bg-white/[0.08]"
                   >
                     {s}
                   </button>
@@ -153,6 +163,30 @@ export default function SearchPage() {
             </>
           )}
         </main>
+        {!searched && !loading && (
+          <div className="mt-16 space-y-16 sm:space-y-20">
+            <MovieRow
+              title={
+                <>
+                  Trending <Serif>movies</Serif>
+                </>
+              }
+              eyebrow="Not sure yet?"
+              category="trending"
+              ranked
+            />
+            <AnimeRow
+              title={
+                <>
+                  Trending <Serif>anime</Serif>
+                </>
+              }
+              eyebrow="Or something animated"
+              category="trending"
+              wide
+            />
+          </div>
+        )}
         <SiteFooter />
       </div>
     </RequireAuth>

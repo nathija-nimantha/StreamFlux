@@ -22,6 +22,7 @@ export function HeroCarousel() {
               id: m.id,
               title: m.title,
               backdrop: tmdbImage(m.backdrop_path, "original"),
+              poster: tmdbImage(m.poster_path, "w185"),
               overview: m.overview ?? "",
               rating: m.vote_average,
               year: yearOf(m.release_date),

@@ -1,13 +1,16 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, Clapperboard, Heart, LayoutGrid, Sparkles } from "lucide-react"
 import { MainNav } from "@/components/main-nav"
 import { RequireAuth } from "@/components/require-auth"
 import { MovieCard } from "@/components/movie-card"
 import { PosterCardSkeleton } from "@/components/poster-card"
-import { CardGrid, EmptyState, PageHeader, Segmented } from "@/components/page-shell"
+import { CardGrid, EmptyState, PageHeader, Segmented, StatTile } from "@/components/page-shell"
+import { tmdbImage } from "@/lib/genres"
+import { getTrendingMovies } from "@/lib/tmdb-actions"
 import { SiteFooter } from "@/components/site-footer"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -101,6 +104,9 @@ export default function FavoritesPage() {
 
   const movieCount = favorites.filter((f) => f.category === "movie").length
   const animeCount = favorites.length - movieCount
+  const rated = favorites.filter((f) => f.vote_average > 0)
+  const avgRating = rated.length ? rated.reduce((n, f) => n + f.vote_average, 0) / rated.length : null
+  const collage = favorites.filter((f) => f.poster_path).slice(0, 12)
 
   return (
     <RequireAuth>
@@ -116,8 +122,21 @@ export default function FavoritesPage() {
           description={
             loading
               ? "Loading your saved titles…"
-              : `${favorites.length} saved ${favorites.length === 1 ? "title" : "titles"}, synced across your devices.`
+              : favorites.length
+                ? "Everything you've saved, synced across your devices."
+                : "Save movies and anime here to watch later."
           }
+          aside={
+            favorites.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:flex">
+                <StatTile value={favorites.length} label={favorites.length === 1 ? "Title saved" : "Titles saved"} />
+                <StatTile value={movieCount} label="Movies" />
+                <StatTile value={animeCount} label="Anime" />
+                {avgRating && <StatTile value={avgRating.toFixed(1)} label="Average rating" />}
+              </div>
+            ) : undefined
+          }
+          backdrop={collage.length >= 4 ? <PosterCollage posters={collage.map((f) => tmdbImage(f.poster_path, "w185"))} /> : undefined}
         >
           {favorites.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
@@ -158,6 +177,7 @@ export default function FavoritesPage() {
           ) : favorites.length === 0 ? (
             <EmptyState
               icon={Heart}
+              art={<FannedPosters />}
               title="Your list is empty"
               description="Tap the heart on any movie or anime to save it here. Your list syncs across every device you sign in on."
               action={
@@ -190,5 +210,53 @@ export default function FavoritesPage() {
         <SiteFooter />
       </div>
     </RequireAuth>
+  )
+}
+
+/** Faded, tilted wall of the saved posters behind the header. */
+function PosterCollage({ posters }: { posters: string[] }) {
+  return (
+    <div
+      aria-hidden
+      className="absolute -top-10 right-0 -z-10 hidden w-[52%] rotate-[-8deg] grid-cols-6 gap-3 opacity-30 [mask-image:radial-gradient(70%_70%_at_70%_40%,#000,transparent)] lg:grid"
+    >
+      {[...posters, ...posters].slice(0, 18).map((src, i) => (
+        <div key={i} className="relative aspect-[2/3] overflow-hidden rounded-lg" style={{ transform: `translateY(${(i % 6) % 2 ? 24 : 0}px)` }}>
+          <Image src={src} alt="" fill sizes="120px" className="object-cover" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Three trending posters fanned out, for the empty state. */
+function FannedPosters() {
+  const [posters, setPosters] = useState<string[]>([])
+  useEffect(() => {
+    let active = true
+    getTrendingMovies("week")
+      .then((list) => active && setPosters(list.filter((m) => m.poster_path).slice(0, 3).map((m) => tmdbImage(m.poster_path, "w342"))))
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+  const tilt = ["-rotate-[10deg] -translate-x-16 translate-y-3", "z-10 -translate-y-2", "rotate-[10deg] translate-x-16 translate-y-3"]
+  return (
+    <div aria-hidden className="relative mb-2 grid h-44 w-72 place-items-center">
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className={`absolute aspect-[2/3] w-28 overflow-hidden rounded-xl bg-muted shadow-[0_24px_50px_-16px_rgba(0,0,0,0.95)] ring-1 ring-white/15 transition-transform duration-700 ${tilt[i]}`}
+        >
+          {posters[i] && <Image src={posters[i]} alt="" fill sizes="112px" className="object-cover" />}
+          {i === 1 && (
+            <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/60 backdrop-blur">
+              <Heart className="size-4 fill-brand-2 text-brand-2" />
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
   )
 }
