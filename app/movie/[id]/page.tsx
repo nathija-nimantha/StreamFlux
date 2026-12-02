@@ -4,7 +4,7 @@ import { MovieDetailClient } from "@/components/movie-detail-client"
 import { RequireAuth } from "@/components/require-auth"
 import { notFound } from "next/navigation"
 
-export default async function MovieDetailPage({ params }: { params: { id: string } | Promise<{ id: string }> }) {
+export default async function MovieDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const movieId = Number.parseInt(id)
   const movie = await getMovieDetails(movieId)

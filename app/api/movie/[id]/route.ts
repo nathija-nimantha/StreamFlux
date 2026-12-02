@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getMovieDetails } from '@/lib/tmdb-actions'
 
-export async function GET(req: Request, { params }: { params: { id: string } | Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const p = await params
   // Only accept a plain positive integer id
   if (!/^\d{1,10}$/.test(p.id)) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
