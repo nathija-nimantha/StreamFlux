@@ -9,6 +9,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   updatePassword as firebaseUpdatePassword,
@@ -103,6 +104,10 @@ export function getCurrentUser(): User | null {
 
 export function loginWithEmail(email: string, password: string) {
   return signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password)
+}
+
+export function resetPassword(email: string) {
+  return sendPasswordResetEmail(getFirebaseAuth(), email.trim())
 }
 
 export async function registerWithEmail(email: string, password: string, displayName?: string) {

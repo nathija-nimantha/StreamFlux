@@ -1,129 +1,168 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { useSearchParams } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Clapperboard, LayoutGrid, Loader2, Search, SearchX, Sparkles, X } from "lucide-react"
 import { MainNav } from "@/components/main-nav"
 import { RequireAuth } from "@/components/require-auth"
 import { MovieCard } from "@/components/movie-card"
-import { searchMovies } from "@/lib/tmdb-actions"
-import { Search, Film } from "lucide-react"
-import { Input } from "@/components/ui/input"
+import { AnimeCard } from "@/components/anime-card"
+import { PosterCardSkeleton } from "@/components/poster-card"
+import { CardGrid, EmptyState, PageHeader, Segmented } from "@/components/page-shell"
+import { SiteFooter } from "@/components/site-footer"
+import { searchMovies, type Movie } from "@/lib/tmdb-actions"
+import { searchAnimeMedia, type AniListMedia } from "@/lib/anilist-actions"
 
-interface Movie {
-  id: number
-  title: string
-  poster_path: string
-  vote_average: number
-  release_date: string
-  backdrop_path?: string
-}
+type Tab = "all" | "movies" | "anime"
+const SUGGESTIONS = ["Dune", "Spirited Away", "Interstellar", "Attack on Titan", "The Batman", "Your Name"]
 
 export default function SearchPage() {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const initialQuery = searchParams.get("q") || ""
 
   const [query, setQuery] = useState(initialQuery)
-  const [results, setResults] = useState<Movie[]>([])
+  const [tab, setTab] = useState<Tab>("all")
+  const [movies, setMovies] = useState<Movie[]>([])
+  const [anime, setAnime] = useState<AniListMedia[]>([])
   const [loading, setLoading] = useState(false)
-  const [searched, setSearched] = useState(!!initialQuery)
+  const [searched, setSearched] = useState("")
+  const requestId = useRef(0)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (initialQuery) {
-      handleSearch(initialQuery)
-    }
-  }, [initialQuery])
-
-  useEffect(() => {
-    const delaySearch = setTimeout(() => {
-      if (query.trim() && query !== initialQuery) {
-        handleSearch(query)
-      } else if (!query.trim()) {
-        setResults([])
-        setSearched(false)
+    const q = query.trim()
+    const timer = setTimeout(async () => {
+      router.replace(q ? `/search?q=${encodeURIComponent(q)}` : "/search", { scroll: false })
+      if (!q) {
+        setMovies([])
+        setAnime([])
+        setSearched("")
+        return
       }
-    }, 500)
-
-    return () => clearTimeout(delaySearch)
-  }, [query])
-
-  const handleSearch = async (searchQuery: string = query) => {
-    if (!searchQuery.trim()) return
-
-    setLoading(true)
-    setSearched(true)
-    try {
-      const movies = await searchMovies(searchQuery)
-      setResults(movies)
-    } catch (error) {
-      console.error("Search error:", error)
-    } finally {
+      const id = ++requestId.current
+      setLoading(true)
+      const [m, a] = await Promise.all([searchMovies(q).catch(() => []), searchAnimeMedia(q, 24).catch(() => [])])
+      if (id !== requestId.current) return
+      setMovies(m)
+      setAnime(a)
+      setSearched(q)
       setLoading(false)
-    }
-  }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [query, router])
+
+  const showMovies = tab !== "anime"
+  const showAnime = tab !== "movies"
+  const total = (showMovies ? movies.length : 0) + (showAnime ? anime.length : 0)
 
   return (
     <RequireAuth>
       <div className="min-h-screen bg-background">
         <MainNav />
-
-        <main className="pt-24 sm:pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-          <div className="container mx-auto max-w-7xl">
-          {/* Search Header */}
-          <div className="mb-8 sm:mb-12 space-y-6 animate-fade-in">
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <Search className="h-8 w-8 sm:h-10 sm:w-10 text-primary" />
-                <div className="absolute inset-0 bg-primary/20 blur-xl" />
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-foreground">Search Movies</h1>
-            </div>
-
-            <div className="relative max-w-2xl">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Search for movies..."
+        <PageHeader eyebrow="Search" title="Find something to watch">
+          <div className="space-y-5">
+            <label className="group relative block max-w-3xl">
+              <span className="sr-only">Search movies and anime</span>
+              <Search className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-foreground" />
+              <input
+                ref={inputRef}
+                autoFocus
+                type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="pl-12 h-14 text-lg glass-strong border-border/50 focus:border-primary bg-background/50 text-foreground placeholder:text-muted-foreground"
+                maxLength={100}
+                placeholder="Titles, characters, franchises…"
+                className="h-16 w-full rounded-2xl border border-white/10 bg-white/[0.04] pl-14 pr-14 text-lg outline-none transition-all placeholder:text-muted-foreground focus:border-white/25 focus:bg-white/[0.06] focus:shadow-[0_0_0_6px_oklch(0.82_0.15_70/0.12)] [&::-webkit-search-cancel-button]:hidden"
               />
-            </div>
+              {loading ? (
+                <Loader2 className="absolute right-5 top-1/2 size-5 -translate-y-1/2 animate-spin text-muted-foreground" />
+              ) : (
+                query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQuery("")
+                      inputRef.current?.focus()
+                    }}
+                    className="absolute right-4 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )
+              )}
+            </label>
+            <Segmented<Tab>
+              label="Result type"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "all", label: "All", icon: LayoutGrid },
+                { value: "movies", label: `Movies${searched ? ` · ${movies.length}` : ""}`, icon: Clapperboard },
+                { value: "anime", label: `Anime${searched ? ` · ${anime.length}` : ""}`, icon: Sparkles },
+              ]}
+            />
           </div>
+        </PageHeader>
 
-          {/* Results */}
-          {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {[...Array(12)].map((_, i) => (
-                <div key={i} className="aspect-[2/3] glass rounded-xl animate-pulse" />
+        <main className="mx-auto max-w-[1600px] space-y-12 px-4 pt-10 sm:px-6 lg:px-10">
+          {loading && !searched ? (
+            <CardGrid>
+              {Array.from({ length: 12 }).map((_, i) => (
+                <PosterCardSkeleton key={i} />
               ))}
-            </div>
-          ) : searched && results.length > 0 ? (
+            </CardGrid>
+          ) : !searched ? (
             <div>
-              <p className="text-muted-foreground mb-6">
-                Found {results.length} {results.length === 1 ? "result" : "results"} for &ldquo;{query}&rdquo;
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                {results.map((movie, index) => (
-                  <MovieCard key={movie.id} movie={movie} index={index} />
+              <p className="mb-4 text-sm text-muted-foreground">Popular searches</p>
+              <div className="flex flex-wrap gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setQuery(s)}
+                    className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm transition-colors hover:border-white/20 hover:bg-white/[0.08]"
+                  >
+                    {s}
+                  </button>
                 ))}
               </div>
             </div>
-          ) : searched && results.length === 0 ? (
-            <div className="text-center py-20 glass-strong rounded-2xl">
-              <Film className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-foreground mb-2">No results found</h2>
-              <p className="text-muted-foreground">Try searching with different keywords</p>
-            </div>
+          ) : total === 0 ? (
+            <EmptyState icon={SearchX} title={`No results for “${searched}”`} description="Check the spelling or try a broader title, franchise or character name." />
           ) : (
-            <div className="text-center py-20 glass-strong rounded-2xl">
-              <Search className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-foreground mb-2">Start searching</h2>
-              <p className="text-muted-foreground">Enter a movie title to find what you&apos;re looking for</p>
-            </div>
+            <>
+              {showMovies && movies.length > 0 && (
+                <ResultSection title="Movies" count={movies.length}>
+                  {movies.map((m, i) => (
+                    <MovieCard key={m.id} movie={m} index={i} />
+                  ))}
+                </ResultSection>
+              )}
+              {showAnime && anime.length > 0 && (
+                <ResultSection title="Anime" count={anime.length}>
+                  {anime.map((a, i) => (
+                    <AnimeCard key={a.id} anime={a} index={i} />
+                  ))}
+                </ResultSection>
+              )}
+            </>
           )}
-          </div>
         </main>
+        <SiteFooter />
       </div>
     </RequireAuth>
+  )
+}
+
+function ResultSection({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-5 flex items-baseline gap-2 text-xl font-semibold tracking-tight">
+        {title} <span className="text-sm font-normal text-muted-foreground">{count}</span>
+      </h2>
+      <CardGrid>{children}</CardGrid>
+    </section>
   )
 }
