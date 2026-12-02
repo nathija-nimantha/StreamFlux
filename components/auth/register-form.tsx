@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Mail, Lock, User, ArrowRight, Eye, EyeOff } from "lucide-react"
 import { registerWithEmail, createUserDocument } from "@/lib/firebase"
 import { toast } from "@/hooks/use-toast"
+import { authErrorMessage } from "./auth-errors"
 
 export function RegisterForm() {
   const router = useRouter()
@@ -60,10 +61,9 @@ export function RegisterForm() {
       setLoading(false)
       toast({ title: 'Account created', description: 'Your account was created. You can now sign in.' })
       router.push('/home')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setLoading(false)
-      const message = err?.message ?? 'Registration failed'
-      toast({ title: 'Registration error', description: message })
+      toast({ title: 'Registration error', description: authErrorMessage(err, 'signup') })
     }
   }
 

@@ -71,7 +71,10 @@ export function AnimeHeroCarousel() {
           </h1>
 
           {current.description ? (
-            <p className="text-sm sm:text-base md:text-lg text-muted-foreground line-clamp-3 text-pretty leading-relaxed" dangerouslySetInnerHTML={{ __html: current.description }} />
+            <p className="text-sm sm:text-base md:text-lg text-muted-foreground line-clamp-3 text-pretty leading-relaxed">
+              {/* Render as plain text: AniList descriptions are third-party HTML and must not be injected unsanitized */}
+              {current.description.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "")}
+            </p>
           ) : null}
 
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-2 pb-12 md:pb-0">
