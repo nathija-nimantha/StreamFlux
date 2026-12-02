@@ -1,52 +1,57 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Film, User } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useState, useEffect } from "react"
+import { Logo } from "@/components/brand/logo"
+import { useIsLoggedIn } from "@/components/landing-cta"
+import { cn } from "@/lib/utils"
 
 export function LandingNav() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const isLoggedIn = useIsLoggedIn()
 
   useEffect(() => {
-    // Check if user is logged in via localStorage
-    const userData = localStorage.getItem('streamflux_user')
-    setIsLoggedIn(!!userData)
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 glass-strong">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="relative">
-              <Film className="h-7 w-7 sm:h-8 sm:w-8 text-primary transition-transform group-hover:scale-110" />
-              <div className="absolute inset-0 bg-primary/20 blur-xl group-hover:bg-primary/30 transition-all" />
-            </div>
-            <span className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              StreamFlux
-            </span>
-          </Link>
-          
-          <div className="flex items-center gap-3">
-            {!isLoggedIn && (
-              <Button asChild variant="outline" className="glass border-border/50 hover:border-primary/50" size="sm">
-                <Link href="/auth">
-                  <User className="h-4 w-4 mr-2" />
-                  Sign In
-                </Link>
+    <header
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 transition-all duration-300",
+        scrolled ? "border-b border-white/[0.06] bg-background/75 backdrop-blur-xl" : "border-b border-transparent",
+      )}
+    >
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:h-20 sm:px-6 lg:px-8">
+        <Logo />
+        <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex" aria-label="Sections">
+          <a href="#features" className="transition-colors hover:text-foreground">Features</a>
+          <a href="#trending" className="transition-colors hover:text-foreground">Trending</a>
+          <a href="#faq" className="transition-colors hover:text-foreground">FAQ</a>
+        </nav>
+        <div className="flex items-center gap-2">
+          {isLoggedIn ? (
+            <Button asChild className="rounded-full px-5">
+              <Link href="/home">
+                Open app <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          ) : (
+            <>
+              <Button asChild variant="ghost" className="hidden rounded-full sm:inline-flex">
+                <Link href="/auth">Sign in</Link>
               </Button>
-            )}
-            {isLoggedIn && (
-              <Button asChild variant="outline" className="glass border-border/50 hover:border-primary/50" size="sm">
-                <Link href="/home">
-                  Go to Home
-                </Link>
+              <Button asChild className="rounded-full px-5">
+                <Link href="/auth?mode=signup">Get started</Link>
               </Button>
-            )}
-          </div>
+            </>
+          )}
         </div>
       </div>
-    </nav>
+    </header>
   )
 }

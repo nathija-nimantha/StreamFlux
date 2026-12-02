@@ -1,303 +1,220 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { Clapperboard, Flame, LayoutGrid, SlidersHorizontal, Sparkles, X } from "lucide-react"
 import { MainNav } from "@/components/main-nav"
 import { RequireAuth } from "@/components/require-auth"
 import { MovieCard } from "@/components/movie-card"
 import { AnimeCard } from "@/components/anime-card"
-import { Flame, TrendingUp, Calendar, Film, Tv } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { PosterCardSkeleton } from "@/components/poster-card"
+import { CardGrid, EmptyState, PageHeader, Segmented } from "@/components/page-shell"
+import { SiteFooter } from "@/components/site-footer"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { getTrendingMoviesWithFilters } from "@/lib/tmdb-actions"
+import { MOVIE_GENRES } from "@/lib/genres"
+import type { AniListMedia } from "@/lib/anilist-actions"
 
-interface Movie {
+interface TrendingItem {
   id: number
   title: string
   poster_path: string
   vote_average: number
   release_date: string
   overview?: string
+  genre_ids?: number[]
   type?: "movie" | "anime"
-  anime?: any
+  anime?: AniListMedia
 }
 
-const genres = [
-  { id: 28, name: "Action" },
-  { id: 12, name: "Adventure" },
-  { id: 16, name: "Animation" },
-  { id: 35, name: "Comedy" },
-  { id: 80, name: "Crime" },
-  { id: 99, name: "Documentary" },
-  { id: 18, name: "Drama" },
-  { id: 10751, name: "Family" },
-  { id: 14, name: "Fantasy" },
-  { id: 36, name: "History" },
-  { id: 27, name: "Horror" },
-  { id: 10402, name: "Music" },
-  { id: 9648, name: "Mystery" },
-  { id: 10749, name: "Romance" },
-  { id: 878, name: "Science Fiction" },
-  { id: 10770, name: "TV Movie" },
-  { id: 53, name: "Thriller" },
-  { id: 10752, name: "War" },
-  { id: 37, name: "Western" },
-]
+type ContentType = "all" | "movies" | "anime"
+type TimeWindow = "day" | "week"
+
+const currentYear = new Date().getFullYear()
+const YEARS = Array.from({ length: 30 }, (_, i) => currentYear + 1 - i)
 
 export default function TrendingPage() {
-  const [movies, setMovies] = useState<Movie[]>([])
+  const searchParams = useSearchParams()
+  const initialGenre = searchParams.get("genre")
+
+  const [items, setItems] = useState<TrendingItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [timeWindow, setTimeWindow] = useState<"day" | "week">("week")
-  const [selectedGenre, setSelectedGenre] = useState<string>("all")
-  const [sortBy, setSortBy] = useState<string>("popularity.desc")
-  const [minRating, setMinRating] = useState<number | undefined>(undefined)
-  const [year, setYear] = useState<number | undefined>(undefined)
-  const [contentType, setContentType] = useState<"all" | "movies" | "anime">("all")
-  const [advancedOpen, setAdvancedOpen] = useState(false)
-  const advancedButtonRef = useRef<HTMLButtonElement | null>(null)
-  const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties | undefined>(undefined)
+  const [timeWindow, setTimeWindow] = useState<TimeWindow>("week")
+  const [contentType, setContentType] = useState<ContentType>(initialGenre ? "movies" : "all")
+  const [genre, setGenre] = useState<string>(initialGenre && MOVIE_GENRES[Number(initialGenre)] ? initialGenre : "all")
+  const [sortBy, setSortBy] = useState("popularity.desc")
+  const [minRating, setMinRating] = useState("any")
+  const [year, setYear] = useState("any")
 
   useEffect(() => {
-    const fetchTrending = async () => {
+    let active = true
+    const load = async () => {
       setLoading(true)
       try {
-        const params = new URLSearchParams()
-        params.set("timeWindow", timeWindow)
-        params.set("genre", selectedGenre)
-        params.set("contentType", contentType)
-        if (sortBy) params.set("sortBy", sortBy)
-        if (minRating) params.set("minVote", String(minRating))
-        if (year) params.set("year", String(year))
-
+        const params = new URLSearchParams({ timeWindow, genre, contentType, sortBy })
+        if (minRating !== "any") params.set("minVote", minRating)
+        if (year !== "any") params.set("year", year)
         const res = await fetch(`/api/trending?${params.toString()}`)
         const json = await res.json()
-        setMovies(json.results || [])
+        if (active) setItems(json.results || [])
       } catch (error) {
-        console.error("Error fetching trending movies:", error)
+        console.error("Error fetching trending:", error)
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
+    load()
+    return () => {
+      active = false
+    }
+  }, [timeWindow, genre, sortBy, minRating, year, contentType])
 
-    fetchTrending()
-  }, [timeWindow, selectedGenre, sortBy, minRating, year, contentType])
+  const filtersActive = genre !== "all" || minRating !== "any" || year !== "any"
+  const reset = () => {
+    setGenre("all")
+    setMinRating("any")
+    setYear("any")
+  }
 
   return (
     <RequireAuth>
       <div className="min-h-screen bg-background">
         <MainNav />
-
-        <main className="pt-24 sm:pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-          <div className="container mx-auto max-w-7xl">
-          {/* Header */}
-          <div className="mb-8 sm:mb-12 space-y-6">
-            <div className="flex items-center gap-3 animate-fade-in">
-              <div className="relative">
-                <Flame className="h-8 w-8 sm:h-10 sm:w-10 text-primary animate-pulse" />
-                <div className="absolute inset-0 bg-primary/20 blur-xl" />
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-foreground">Trending</h1>
+        <PageHeader
+          eyebrow="Charts"
+          title={
+            <>
+              What everyone&apos;s <span className="font-display italic font-normal text-brand-gradient">watching</span>
+            </>
+          }
+          description="The most-watched movies and anime right now, updated continuously."
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Segmented<ContentType>
+                label="Content type"
+                value={contentType}
+                onChange={setContentType}
+                options={[
+                  { value: "all", label: "All", icon: LayoutGrid },
+                  { value: "movies", label: "Movies", icon: Clapperboard },
+                  { value: "anime", label: "Anime", icon: Sparkles },
+                ]}
+              />
+              <Segmented<TimeWindow>
+                label="Time window"
+                value={timeWindow}
+                onChange={setTimeWindow}
+                options={[
+                  { value: "day", label: "Today" },
+                  { value: "week", label: "This week" },
+                ]}
+              />
             </div>
 
-            {/* Redesigned Filters: compact, single-row with Advanced popover */}
-            <div className="glass-strong p-4 rounded-2xl space-y-3">
-              {/* Content Type Filter - Prominent */}
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <Film className="h-5 w-5 text-muted-foreground" />
-                  <span className="text-sm font-medium text-foreground">Content</span>
-                </div>
-                <div className="flex items-center bg-background/20 rounded-full p-1">
-                  <button
-                    aria-pressed={contentType === "all"}
-                    onClick={() => setContentType("all")}
-                    className={`px-4 py-1.5 rounded-full text-sm ${
-                      contentType === "all" ? "bg-primary text-primary-foreground" : "glass"
-                    }`}
-                  >
-                    All
-                  </button>
-                  <button
-                    aria-pressed={contentType === "movies"}
-                    onClick={() => setContentType("movies")}
-                    className={`px-4 py-1.5 rounded-full text-sm ${
-                      contentType === "movies" ? "bg-primary text-primary-foreground" : "glass"
-                    }`}
-                  >
-                    Movies
-                  </button>
-                  <button
-                    aria-pressed={contentType === "anime"}
-                    onClick={() => setContentType("anime")}
-                    className={`px-4 py-1.5 rounded-full text-sm ${
-                      contentType === "anime" ? "bg-primary text-primary-foreground" : "glass"
-                    }`}
-                  >
-                    Anime
-                  </button>
-                </div>
-              </div>
-
-              {/* Other Filters Row */}
-              <div className="flex flex-col md:flex-row md:items-center gap-3">
-              {/* Left: Time Period segmented */}
-              <div className="flex items-center gap-3">
-                <Calendar className="h-5 w-5 text-muted-foreground" />
-                <div className="flex items-center bg-background/20 rounded-full p-1">
-                  <button
-                    aria-pressed={timeWindow === "day"}
-                    onClick={() => setTimeWindow("day")}
-                    className={`px-3 py-1 rounded-full text-sm ${
-                      timeWindow === "day" ? "bg-primary text-primary-foreground" : "glass"
-                    }`}
-                  >
-                    Today
-                  </button>
-                  <button
-                    aria-pressed={timeWindow === "week"}
-                    onClick={() => setTimeWindow("week")}
-                    className={`px-3 py-1 rounded-full text-sm ${
-                      timeWindow === "week" ? "bg-primary text-primary-foreground" : "glass"
-                    }`}
-                  >
-                    This Week
-                  </button>
-                </div>
-              </div>
-
-              {/* Middle: Genre and Sort */}
-              <div className="flex items-center gap-3 flex-1">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-muted-foreground" />
-                  <span className="hidden sm:inline text-sm font-medium text-foreground">Genre</span>
-                </div>
-                <Select value={selectedGenre} onValueChange={setSelectedGenre}>
-                  <SelectTrigger className="w-[200px] glass border-border/50 focus:border-primary bg-background/50 text-foreground">
-                    <SelectValue placeholder="All Genres" />
-                  </SelectTrigger>
-                  <SelectContent className="glass-strong border-border/50 bg-popover text-popover-foreground">
-                    <SelectItem value="all">All Genres</SelectItem>
-                    {genres.map((genre) => (
-                      <SelectItem key={genre.id} value={genre.id.toString()}>
-                        {genre.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <div className="flex items-center gap-2">
-                  <span className="hidden sm:inline text-sm font-medium text-foreground">Sort</span>
-                  <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="w-[200px] glass border-border/50 focus:border-primary bg-background/50 text-foreground">
-                      <SelectValue placeholder="Sort" />
-                    </SelectTrigger>
-                    <SelectContent className="glass-strong border-border/50 bg-popover text-popover-foreground">
-                      <SelectItem value="popularity.desc">Most Popular</SelectItem>
-                      <SelectItem value="vote_average.desc">Highest Rated</SelectItem>
-                      <SelectItem value="release_date.desc">Newest</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Right: Advanced popover (min rating + year) */}
-              <div className="flex items-center">
+            <div className="flex flex-wrap items-center gap-2">
+              <SlidersHorizontal className="mr-1 size-4 text-muted-foreground" />
+              <FilterSelect value={genre} onChange={setGenre} label="Genre" disabled={contentType === "anime"}>
+                <SelectItem value="all">All genres</SelectItem>
+                {Object.entries(MOVIE_GENRES).map(([id, name]) => (
+                  <SelectItem key={id} value={id}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </FilterSelect>
+              <FilterSelect value={sortBy} onChange={setSortBy} label="Sort">
+                <SelectItem value="popularity.desc">Most popular</SelectItem>
+                <SelectItem value="vote_average.desc">Highest rated</SelectItem>
+                <SelectItem value="release_date.desc">Newest</SelectItem>
+              </FilterSelect>
+              <FilterSelect value={minRating} onChange={setMinRating} label="Rating">
+                <SelectItem value="any">Any rating</SelectItem>
+                {["6", "7", "8"].map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {r}+ stars
+                  </SelectItem>
+                ))}
+              </FilterSelect>
+              <FilterSelect value={year} onChange={setYear} label="Year">
+                <SelectItem value="any">Any year</SelectItem>
+                {YEARS.map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </FilterSelect>
+              {filtersActive && (
                 <button
-                  ref={advancedButtonRef}
-                  onClick={() => setAdvancedOpen((s) => !s)}
-                  className="px-3 py-1 rounded-md glass"
+                  type="button"
+                  onClick={reset}
+                  className="flex h-9 items-center gap-1 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Advanced
+                  <X className="size-4" /> Clear
                 </button>
-
-                {advancedOpen && (
-                  <div
-                    role="dialog"
-                    aria-modal="false"
-                    style={{
-                      position: "fixed",
-                      zIndex: 9999,
-                      right: 24,
-                      top: 120,
-                      width: 300,
-                      boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
-                    }}
-                    className="glass-strong p-3 rounded-lg"
-                  >
-                    <div className="space-y-3">
-                      <div>
-                        <label className="text-xs font-medium text-foreground">Min Rating</label>
-                        <Select
-                          value={minRating?.toString() ?? "any"}
-                          onValueChange={(v) => setMinRating(v && v !== "any" ? Number(v) : undefined)}
-                        >
-                          <SelectTrigger className="w-full glass border-border/50 focus:border-primary bg-background/50 text-foreground">
-                            <SelectValue placeholder="Any" />
-                          </SelectTrigger>
-                          <SelectContent className="glass-strong border-border/50 bg-popover text-popover-foreground">
-                            <SelectItem value="any">Any</SelectItem>
-                            {[6, 7, 8, 9].map((r) => (
-                              <SelectItem key={r} value={String(r)}>
-                                {r}+
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-medium text-foreground">Year</label>
-                        <input
-                          type="number"
-                          value={year ?? ""}
-                          onChange={(e) => setYear(e.target.value ? Number(e.target.value) : undefined)}
-                          placeholder="e.g. 2024"
-                          className="mt-1 w-full glass border-border/50 focus:border-primary bg-background/50 text-foreground px-2 py-1 rounded"
-                        />
-                      </div>
-
-                      <div className="flex justify-end">
-                        <button
-                          onClick={() => setAdvancedOpen(false)}
-                          className="px-3 py-1 rounded bg-primary text-primary-foreground text-sm"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           </div>
-          </div>
+        </PageHeader>
 
-          {/* Movies Grid */}
+        <main className="mx-auto max-w-[1600px] px-4 pt-10 sm:px-6 lg:px-10">
           {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {[...Array(18)].map((_, i) => (
-                <div key={i} className="aspect-[2/3] glass rounded-xl animate-pulse" />
+            <CardGrid>
+              {Array.from({ length: 14 }).map((_, i) => (
+                <PosterCardSkeleton key={i} />
               ))}
-            </div>
+            </CardGrid>
+          ) : items.length === 0 ? (
+            <EmptyState
+              icon={Flame}
+              title="Nothing matches those filters"
+              description="Try a different genre, rating or year to see more titles."
+              action={
+                filtersActive ? (
+                  <button type="button" onClick={reset} className="rounded-full bg-foreground px-5 py-2 text-sm font-semibold text-background">
+                    Clear filters
+                  </button>
+                ) : undefined
+              }
+            />
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {movies.map((movie, index) => (
-                movie.type === "anime" ? (
-                  <AnimeCard key={`anime-${movie.id}`} anime={movie.anime} index={index} />
-                ) : (
-                  <MovieCard key={`movie-${movie.id}`} movie={movie} index={index} />
-                )
-              ))}
-            </div>
+            <>
+              <p className="mb-6 text-sm text-muted-foreground">{items.length} titles</p>
+              <CardGrid>
+                {items.map((item, index) =>
+                  item.type === "anime" && item.anime ? (
+                    <AnimeCard key={`a-${item.id}`} anime={item.anime} index={index} />
+                  ) : (
+                    <MovieCard key={`m-${item.id}`} movie={item} index={index} />
+                  ),
+                )}
+              </CardGrid>
+            </>
           )}
-
-          {!loading && movies.length === 0 && (
-            <div className="text-center py-20">
-              <p className="text-muted-foreground text-lg">No content found</p>
-            </div>
-          )}
-          </div>
         </main>
+        <SiteFooter />
       </div>
     </RequireAuth>
+  )
+}
+
+function FilterSelect({
+  value,
+  onChange,
+  label,
+  disabled,
+  children,
+}: {
+  value: string
+  onChange: (v: string) => void
+  label: string
+  disabled?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger aria-label={label} className="h-9 rounded-full border-white/10 bg-white/[0.04] px-4 text-sm hover:bg-white/[0.07]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="max-h-72 rounded-xl border-white/10">{children}</SelectContent>
+    </Select>
   )
 }

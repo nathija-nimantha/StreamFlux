@@ -40,8 +40,8 @@ export async function GET(request: Request) {
       results = [...results, ...movieResults.map((m) => ({ ...m, type: "movie" }))]
     }
 
-    // Fetch anime
-    if (contentType === "all" || contentType === "anime") {
+    // Fetch anime (TMDB genre ids don't apply to anime, so a genre filter means movies only)
+    if (contentType === "anime" || (contentType === "all" && genre === "all")) {
       const animeResults = await getTrendingAnime(1, 20)
       const mappedAnime = animeResults.map((a) => ({
         id: a.id,
@@ -53,6 +53,7 @@ export async function GET(request: Request) {
         type: "anime",
         anime: a, // Keep full anime object for rendering
       }))
+        .filter((a) => (minVote === undefined || a.vote_average >= minVote) && (year === undefined || a.release_date === String(year)))
       results = [...results, ...mappedAnime]
     }
 
