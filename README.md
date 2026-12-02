@@ -91,3 +91,9 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 ## Credits
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Anime data is provided by AniList.
+
+## License
+
+Copyright © 2025-2026 Nathija Nimantha. All rights reserved.
+
+StreamFlux is a personal project. You may read the source code, but you may not copy, reuse, redistribute or deploy it without written permission. See [LICENSE](LICENSE) for the full terms, including how third-party data (TMDB, AniList) is covered.
