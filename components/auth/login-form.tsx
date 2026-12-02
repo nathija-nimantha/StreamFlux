@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react"
 import { loginWithEmail } from "@/lib/firebase"
 import { toast } from "@/hooks/use-toast"
+import { authErrorMessage } from "./auth-errors"
 
 export function LoginForm() {
   const router = useRouter()
@@ -38,10 +39,9 @@ export function LoginForm() {
       setLoading(false)
       toast({ title: 'Signed in', description: 'Welcome back!' })
       router.push('/home')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setLoading(false)
-      const message = err?.message ?? 'Login failed'
-      toast({ title: 'Login error', description: message })
+      toast({ title: 'Login error', description: authErrorMessage(err, 'signin') })
     }
   }
 

@@ -114,11 +114,6 @@ export default function ProfilePage() {
   const handleSave = async () => {
     // Don't persist the potentially-large data URL to localStorage.
     // We'll update local profile store only after any upload completes and we have a remote URL.
-    if (newPassword) {
-      // In a real app, this would update the password
-      console.log("Password would be updated")
-      setNewPassword("")
-    }
     // persist to Firestore if user is logged in
     if (user) {
       try {
@@ -185,6 +180,19 @@ export default function ProfilePage() {
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    // Only accept common raster formats (no SVG, which can carry scripts) and cap the size
+    const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+    const MAX_BYTES = 5 * 1024 * 1024
+    if (file && !ALLOWED_TYPES.includes(file.type)) {
+      toast({ title: 'Unsupported image', description: 'Please choose a PNG, JPEG, WebP or GIF image.' })
+      e.target.value = ''
+      return
+    }
+    if (file && file.size > MAX_BYTES) {
+      toast({ title: 'Image too large', description: 'Please choose an image under 5 MB.' })
+      e.target.value = ''
+      return
+    }
     if (file) {
       const img = new Image()
       const url = URL.createObjectURL(file)
@@ -235,7 +243,7 @@ export default function ProfilePage() {
                 {isEditing && (
                   <label className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
                     <Camera className="h-6 w-6 text-foreground" />
-                    <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={handleAvatarChange} className="hidden" />
                   </label>
                 )}
               </div>

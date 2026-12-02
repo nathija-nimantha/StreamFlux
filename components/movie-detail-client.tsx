@@ -134,7 +134,8 @@ export function MovieDetailClient({ movie }: MovieDetailProps) {
                     <div className="w-full aspect-video rounded overflow-hidden">
                       <iframe
                         title={`Trailer for ${movie.title}`}
-                        src={`https://www.youtube.com/embed/${trailer.key}?autoplay=1&rel=0`}
+                        src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailer.key)}?autoplay=1&rel=0`}
+                        referrerPolicy="strict-origin-when-cross-origin"
                         frameBorder="0"
                         allow="autoplay; encrypted-media; picture-in-picture"
                         allowFullScreen
