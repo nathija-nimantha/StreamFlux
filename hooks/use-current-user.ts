@@ -8,8 +8,8 @@ import { favoritesStore } from "@/lib/favorites-store"
 export function useCurrentUser() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const [profile, setProfile] = useState<UserDocument | null>(null)
-  const [profileFetching, setProfileFetching] = useState(false)
+  // The latest profile snapshot, tagged with the uid it belongs to
+  const [snapshot, setSnapshot] = useState<{ uid: string; data: UserDocument | null } | null>(null)
 
   useEffect(() => {
     return onAuthChange((u) => {
@@ -27,12 +27,7 @@ export function useCurrentUser() {
 
   const uid = user?.uid
   useEffect(() => {
-    if (!uid) {
-      setProfile(null)
-      setProfileFetching(false)
-      return
-    }
-    setProfileFetching(true)
+    if (!uid) return
     // Keep the local favorites cache in sync with Firestore for this user
     favoritesStore
       .fetchFavoritesFromDb()
@@ -40,16 +35,17 @@ export function useCurrentUser() {
       .catch((err) => console.warn("Failed to sync favorites", err))
     return subscribeToUserDocument(
       uid,
-      (data) => {
-        setProfile(data)
-        setProfileFetching(false)
-      },
+      (data) => setSnapshot({ uid, data }),
       (err) => {
         console.warn("Failed to load profile", err)
-        setProfileFetching(false)
+        setSnapshot((s) => ({ uid, data: s?.uid === uid ? s.data : null }))
       },
     )
   }, [uid])
+
+  const current = uid && snapshot?.uid === uid ? snapshot : null
+  const profile = current?.data ?? null
+  const profileFetching = !!uid && !current
 
   return { user, loading, profile, profileLoading: loading || profileFetching }
 }

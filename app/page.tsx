@@ -1,7 +1,8 @@
 import type React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowRight, ArrowUpRight, Check, Clapperboard, Github, Sparkles, Star } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Check, Clapperboard, Sparkles, Star } from "lucide-react"
+import { GithubIcon } from "@/components/brand/github-icon"
 import { LandingNav } from "@/components/landing-nav"
 import { LandingCta } from "@/components/landing-cta"
 import { SiteFooter } from "@/components/site-footer"
@@ -453,7 +454,7 @@ function Faq() {
             rel="noopener noreferrer"
             className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Github className="size-4" /> View the source on GitHub
+            <GithubIcon className="size-4" /> View the source on GitHub
           </a>
         </div>
         <div data-reveal>

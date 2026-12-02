@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { Calendar, Camera, Globe, Heart, KeyRound, Loader2, LogOut, Mail, Pencil, User, X } from "lucide-react"
 import { MainNav } from "@/components/main-nav"
@@ -33,13 +33,18 @@ const PREFERENCE_ITEMS: { key: keyof UserPreferences; label: string; description
 const flag = (code?: string) =>
   code && /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : ""
 
+const subscribeFavorites = (onChange: () => void) => {
+  window.addEventListener("favorites-changed", onChange)
+  return () => window.removeEventListener("favorites-changed", onChange)
+}
+
 export default function ProfilePage() {
   const { user, profile: remoteProfile, profileLoading } = useCurrentUser()
   const [isEditing, setIsEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [profile, setProfile] = useState<LocalUserProfile>(() => profileStore.getProfile())
   const [newPassword, setNewPassword] = useState("")
-  const [favoriteCount, setFavoriteCount] = useState(0)
+  const favoriteCount = useSyncExternalStore(subscribeFavorites, () => favoritesStore.getFavorites().length, () => 0)
   const [tempAvatarBlob, setTempAvatarBlob] = useState<Blob | null>(null)
   const [settings, setSettings] = useState<UserPreferences>(DEFAULT_PREFERENCES)
   const [countryQuery, setCountryQuery] = useState("")
@@ -47,13 +52,17 @@ export default function ProfilePage() {
   // Country can only be set once: lock it as soon as a saved value exists
   const countryLocked = !!remoteProfile?.country
 
-  useEffect(() => {
+  // Copy the saved profile into the editable form whenever a new snapshot arrives.
+  // Done during render (React's "adjust state when a prop changes" pattern), not in an effect.
+  const [syncedFrom, setSyncedFrom] = useState<{ remote: typeof remoteProfile; user: typeof user } | null>(null)
+  if (!syncedFrom || syncedFrom.remote !== remoteProfile || syncedFrom.user !== user) {
+    setSyncedFrom({ remote: remoteProfile, user })
     if (remoteProfile) {
       setProfile({
         name: remoteProfile.fullName ?? user?.displayName ?? "",
         email: remoteProfile.email ?? user?.email ?? "",
         avatar: remoteProfile.avatar ?? "",
-        memberSince: remoteProfile.createdAt?.toDate ? remoteProfile.createdAt.toDate() : new Date(user?.metadata.creationTime ?? Date.now()),
+        memberSince: remoteProfile.createdAt?.toDate ? remoteProfile.createdAt.toDate() : new Date(user?.metadata.creationTime ?? 0),
         country: remoteProfile.country ?? undefined,
         birthday: remoteProfile.birthday ?? undefined,
       })
@@ -63,15 +72,10 @@ export default function ProfilePage() {
         ...p,
         name: p.name || user.displayName || "",
         email: user.email ?? p.email,
-        memberSince: new Date(user.metadata.creationTime ?? Date.now()),
+        memberSince: new Date(user.metadata.creationTime ?? 0),
       }))
     }
-
-    const updateCount = () => setFavoriteCount(favoritesStore.getFavorites().length)
-    updateCount()
-    window.addEventListener("favorites-changed", updateCount)
-    return () => window.removeEventListener("favorites-changed", updateCount)
-  }, [remoteProfile, user])
+  }
 
   if (profileLoading) {
     return (
